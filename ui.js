@@ -53,10 +53,16 @@ function resetBtns(h){
 }
 function render(){
  const h=cur;
- document.getElementById('dealer').innerHTML=cardHTML(h.d,h.suits[0])+backHTML();
- document.getElementById('player').innerHTML='<div class="ring"></div>'+cardHTML(h.c[0],h.suits[1])+cardHTML(h.c[1],h.suits[2])+totBadge(h);
+ h.bet=tableBet();
+ const dl=document.getElementById('dealer'),pl=document.getElementById('player');
+ dl.innerHTML=cardHTML(h.d,h.suits[0])+backHTML();dl.removeAttribute('data-n');
+ pl.className='hand';pl.removeAttribute('data-n');
+ pl.innerHTML='<div class="ring"></div>'+cardHTML(h.c[0],h.suits[1])+cardHTML(h.c[1],h.suits[2])+totBadge(h)+chipHTML(h.bet);
+ document.getElementById('seat').textContent='Dealer';
+ document.getElementById('hres').innerHTML='';
  document.getElementById('total').textContent=handName(h)+' gegen Dealer '+lbl(h.d);
- document.getElementById('note').textContent=mode==='miss'&&!st.miss.length?'Noch keine Fehler gespeichert – du bekommst zufällige Hände':'';
+ document.getElementById('note').textContent=mode==='miss'&&!st.miss.length?'Noch keine Fehler gespeichert – du bekommst zufällige Hände':h.bet?'':'Konto leer – diese Hand läuft ohne Einsatz. Unten beim Einsatz kannst du neu aufladen.';
+ bankUI();
  document.getElementById('paytxt').textContent='BLACKJACK ZAHLT '+PAY[R.bj].toUpperCase();
  document.getElementById('felttxt').textContent=R.h17?'DEALER ZIEHT BIS 16 UND AUF SOFT 17':'DEALER ZIEHT BIS 16 · STEHT AUF ALLEN 17';
  resetBtns(h);
@@ -71,7 +77,7 @@ function answer(a){
  else{st.streak=0;if(!st.miss.includes(k))st.miss.push(k);if(st.miss.length>60)st.miss.shift()}
  save();stats();
  const{r,X}=evaluate(cur),best=bestOf(r);
- const eur=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(0)+' €';
+ const eur=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(0)+' $';
  const acts=document.getElementById('acts');acts.className='acts done';
  acts.querySelectorAll('button').forEach(b=>{const kk=b.dataset.a,o=r[kk];
   if(kk===best)b.classList.add('best');if(kk===a)b.classList.add('pick');
@@ -80,7 +86,10 @@ function answer(a){
   else b.innerHTML=`<span class="bn">${BN[kk]}</span><span class="be">${eur(o.ev)}</span><span class="bs">Gew. ${pc(o.w)}</span><span class="bs">Verl. ${pc(o.l)}</span>`;});
  const fb=document.getElementById('fb');fb.className='fb '+(ok?'ok':'no');
  const w=why(cur,X,r);
- fb.innerHTML=`<div class="fbh"><span class="ic" aria-hidden="true">${ok?'✓':'✕'}</span><div><span class="vd">${ok?'Richtig!':'Falsch – richtig ist '+N[cur.ans]}</span><span class="ctx">${handName(cur)} gegen Dealer ${lbl(cur.d)} · du: ${N[a]}</span></div></div><div class="fbb"><p class="ex">${w.ex}</p><p class="tip">${w.tip.replace(/^Merksatz bei deinen Regeln – /,'')}</p>${evHTML(cur,a,r,X)}</div>`;
+ const o=playOut(cur,a),B=cur.bet,net=B?settle(o,B):0;
+ if(B){bank.bal=Math.round((bank.bal+net)*100)/100;saveBank();bankUI();flashDelta(net)}
+ showOutcome(o,B);
+ fb.innerHTML=`<div class="fbh"><span class="ic" aria-hidden="true">${ok?'✓':'✕'}</span><div><span class="vd">${ok?'Richtig!':'Falsch – richtig ist '+N[cur.ans]}</span><span class="ctx">${handName(cur)} gegen Dealer ${lbl(cur.d)} · du: ${N[a]}</span></div></div><div class="fbb">${outcomeHTML(o,B,net,ok)}<p class="ex">${w.ex}</p><p class="tip">${w.tip.replace(/^Merksatz bei deinen Regeln – /,'')}</p>${evHTML(cur,a,r,X)}</div>`;
  fb.hidden=false;
  document.getElementById('next').classList.add('on');
  hl(cur);
@@ -114,6 +123,100 @@ function hl(h){
  if(h.t==='hard')id=h.tot<8?'hard-low':'hard-'+Math.min(17,h.tot);else if(h.t==='soft')id='soft-'+h.x;else id='pair-'+h.p;
  const c=document.getElementById(id+'-'+h.d);if(c)c.classList.add('hl');
 }
+/* ---- Konto und Einsatz ----
+   Der Einsatz wird einmal gewählt und gilt für jede weitere Hand, bis man ihn über den Einsatz-Knopf
+   in der Aktionsleiste ändert. Jede Hand wird mit echten Zufallskarten ausgespielt (playOut) und abgerechnet.
+   Gespeichert in localStorage 'bjbank' ({bal, bet}). */
+const MIN_BET=5,MAX_BET=500,START_BAL=1000;
+let bank={bal:START_BAL,bet:25};
+try{const s=JSON.parse(localStorage.getItem('bjbank'));if(s&&typeof s.bal==='number'&&typeof s.bet==='number')bank={bal:s.bal,bet:s.bet}}catch(e){}
+bank.bet=Math.min(MAX_BET,Math.max(MIN_BET,Math.round(bank.bet)||MIN_BET));
+const saveBank=()=>{try{localStorage.setItem('bjbank',JSON.stringify(bank))}catch(e){}};
+const num=v=>v.toLocaleString('de-DE',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2});
+const money=v=>num(v)+'\u00a0$';
+const smoney=v=>(v>0?'+':v<0?'−':'±')+money(Math.abs(v));
+const tableBet=()=>bank.bal>=MIN_BET?Math.min(bank.bet,bank.bal):0; /* Einsatz für die nächste Hand */
+const capBet=()=>Math.min(MAX_BET,Math.floor(bank.bal));
+const chipCls=v=>v>=500?'c500':v>=100?'c100':v>=25?'c25':'c5';
+const chipHTML=v=>v?`<div class="chip betchip ${chipCls(v)}" aria-label="Einsatz ${money(v)}">${num(v)}</div>`:'';
+/* Geld pro Hand: zusätzliche Einsätze (Double, zweite Split-Hand) nur, soweit das Konto reicht ("for less") */
+function settle(o,B){
+ let free=bank.bal-B,net=0;
+ const take=v=>{const t=Math.max(0,Math.min(v,free));free-=t;return t};
+ o.hands.forEach((x,i)=>{
+  const base=i===0?B:take(B);x.bet=base+(x.stake===2?take(base):0);
+  x.net=x.res==='win'?x.bet:x.res==='push'?0:x.res==='sur'?-base/2:x.res==='dbj'&&R.obo?-base:-x.bet;
+  net+=x.net});
+ return net;
+}
+const RES={win:'Gewonnen',push:'Push',lose:'Verloren',bust:'Überkauft',sur:'Aufgegeben',dbj:'Dealer-Blackjack'};
+const dealerTxt=o=>o.dbj?'Blackjack':o.dt>21?'überkauft ('+o.dt+')':String(o.dt);
+const delayed=(html,d)=>html.replace('<div class="card','<div style="animation-delay:'+d.toFixed(2)+'s" class="card');
+function showOutcome(o,B){
+ const dl=document.getElementById('dealer'),pl=document.getElementById('player');let d=0;
+ if(o.hands.length===1){
+  const x=o.hands[0];pl.querySelector('.tot')?.remove();
+  for(const c of x.cs.slice(2)){[...pl.querySelectorAll('.card')].pop().insertAdjacentHTML('afterend',delayed(cardHTML(c,rs()),d));d+=.15} /* direkt hinter die letzte Karte, damit .card+.card greift */
+  pl.dataset.n=Math.min(5,x.cs.length);
+  const ch=pl.querySelector('.betchip');if(ch&&x.bet!==B)ch.outerHTML=chipHTML(x.bet);
+ }else{
+  pl.className='hand split';
+  pl.innerHTML='<div class="ring"></div>'+o.hands.map((x,i)=>`<div class="sub" data-n="${Math.min(5,x.cs.length)}">`+x.cs.map((c,j)=>{const h=delayed(cardHTML(c,j===0?cur.suits[1+i]:rs()),d);d+=.12;return h}).join('')+'</div>').join('');
+ }
+ dl.querySelector('.back').outerHTML=delayed(cardHTML(o.dc[1],rs()),d);d+=.2;
+ for(const c of o.dc.slice(2)){dl.insertAdjacentHTML('beforeend',delayed(cardHTML(c,rs()),d));d+=.2}
+ dl.dataset.n=Math.min(5,o.dc.length);
+ document.getElementById('seat').innerHTML='Dealer · <b>'+dealerTxt(o)+'</b>';
+ document.getElementById('hres').innerHTML=o.hands.map(x=>{const v=B?x.net:0,c=!B||v===0?'nul':v>0?'pos':'neg';
+  return`<span class="rl ${c}">${x.res==='dbj'?'':x.tot+' · '}${RES[x.res]}${B?` <b>${smoney(v)}</b>`:''}</span>`}).join('');
+}
+function outcomeHTML(o,B,net,ok){
+ const one=x=>`${x.res==='sur'||x.res==='dbj'?RES[x.res]:x.tot>21?'überkauft ('+x.tot+')':x.tot}${B?` <b class="${x.net>0?'pos':x.net<0?'neg':''}">${smoney(x.net)}</b>`:` – ${RES[x.res]}`}`;
+ const hands=o.hands.length===1?'Du: '+one(o.hands[0]):o.hands.map((x,i)=>`Hand ${i+1}: ${one(x)}`).join(' · ');
+ let small=B?`Kontostand jetzt ${money(bank.bal)}.`:'Diese Hand lief ohne Einsatz.';
+ if(B&&!ok&&net>0)small+=' Glück gehabt – trotz des falschen Zugs gewonnen. Auf Dauer kostet dieser Zug aber Geld.';
+ else if(B&&ok&&net<0)small+=' Pech – der Zug war richtig, die Karten nicht. Auf lange Sicht zahlt sich der richtige Zug aus.';
+ return`<p class="outc">${hands} · Dealer: ${dealerTxt(o)}<small>${small}</small></p>`;
+}
+function flashDelta(v){
+ const e=document.getElementById('bdelta');e.className='';void e.offsetWidth;
+ e.textContent=smoney(v);e.className='show '+(v>0?'pos':v<0?'neg':'nul');
+}
+function bankUI(){
+ document.getElementById('bal').textContent=money(bank.bal);
+ const ok=bank.bal>=MIN_BET,b=document.getElementById('betBtn'),v=cur&&!done?cur.bet:tableBet();
+ document.getElementById('betVal').textContent=ok||v?money(v):'Konto leer';
+ b.classList.toggle('empty',!ok&&!v);
+ b.setAttribute('aria-label',`Einsatz ${ok||v?money(v):'– Konto leer'}, ändern`);
+}
+function updateTableChip(){
+ if(!cur||done)return;cur.bet=tableBet();
+ const pl=document.getElementById('player');pl.querySelector('.betchip')?.remove();pl.insertAdjacentHTML('beforeend',chipHTML(cur.bet));
+ document.getElementById('note').textContent=cur.bet?'':'Konto leer – diese Hand läuft ohne Einsatz. Unten beim Einsatz kannst du neu aufladen.';
+}
+let tmpBet=0;
+function sheetUI(){
+ const cap=capBet();
+ document.getElementById('betEdit').textContent=money(tmpBet);
+ document.querySelectorAll('#chips .chip').forEach(c=>c.setAttribute('aria-disabled',String(tmpBet>=cap)));
+ document.getElementById('betOk').disabled=tmpBet<MIN_BET;
+ document.getElementById('betNote').textContent=bank.bal<MIN_BET
+  ?`Dein Konto reicht nicht mehr für den Mindesteinsatz von ${money(MIN_BET)}.`
+  :`Tischlimit ${money(MIN_BET)} bis ${money(MAX_BET)}${cap<MAX_BET?`, mit deinem Konto höchstens ${money(cap)}`:''}. Der Einsatz bleibt für alle weiteren Hände gleich, bis du ihn hier änderst.`;
+ document.getElementById('refill').hidden=bank.bal>=MIN_BET;
+}
+function openSheet(on){
+ const sh=document.getElementById('betSheet');sh.hidden=!on;
+ document.getElementById('betBtn').setAttribute('aria-expanded',String(on));
+ if(on){tmpBet=Math.min(bank.bet,capBet());if(tmpBet<MIN_BET)tmpBet=0;sheetUI()}
+}
+function refill(){bank.bal=START_BAL;saveBank();updateTableChip();bankUI();if(!document.getElementById('betSheet').hidden)openSheet(true)}
+document.getElementById('betBtn').onclick=()=>openSheet(document.getElementById('betSheet').hidden);
+document.getElementById('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;tmpBet=Math.min(capBet(),tmpBet+ +c.dataset.add);sheetUI()});
+document.getElementById('betClr').onclick=()=>{tmpBet=0;sheetUI()};
+document.getElementById('betMin').onclick=()=>{tmpBet=Math.min(MIN_BET,capBet());sheetUI()};
+document.getElementById('betMax').onclick=()=>{tmpBet=capBet();sheetUI()};
+document.getElementById('betOk').onclick=()=>{if(tmpBet<MIN_BET)return;bank.bet=tmpBet;saveBank();updateTableChip();bankUI();openSheet(false)};
 /* ---- Hausvorteil anzeigen ---- */
 const hePct=v=>Math.abs(v*100).toFixed(2).replace('.',',')+' %';
 function heLevel(v){v*=100;return v<0?['g','Vorteil für dich']:v<0.5?['g','sehr gut']:v<1?['y','ordentlich']:v<2?['o','schlecht']:['r','sehr schlecht']}
@@ -126,8 +229,8 @@ function heUI(){
 }
 function heHTML(){
  const[lv,word]=heLevel(HE),pos=Math.min(100,Math.max(0,(HE*100+0.5)/3*100));
- const eur=Math.abs(HE*100).toFixed(2).replace('.',',')+' €';
- const txt=HE<0?`Mit perfekter Basic Strategy gewinnst du hier auf lange Sicht im Schnitt <b>${eur}</b> pro 100 € Einsatz – ${word}.`:`Mit perfekter Basic Strategy verlierst du im Schnitt <b>${eur}</b> pro 100 € Einsatz – ${word}.`;
+ const eur=Math.abs(HE*100).toFixed(2).replace('.',',')+' $';
+ const txt=HE<0?`Mit perfekter Basic Strategy gewinnst du hier auf lange Sicht im Schnitt <b>${eur}</b> pro 100 $ Einsatz – ${word}.`:`Mit perfekter Basic Strategy verlierst du im Schnitt <b>${eur}</b> pro 100 $ Einsatz – ${word}.`;
  return`<div class="hebox lv-${lv}"><div class="hehead"><span>${HE<0?'Spielervorteil':'Hausvorteil'} bei diesen Regeln</span><b>${hePct(HE)}</b></div>
  <div class="hebar" aria-hidden="true"><i style="left:${pos}%"></i></div>
  <div class="hescale" aria-hidden="true"><span style="left:16.67%">0 %</span><span style="left:50%">1 %</span><span style="left:83.33%">2 %</span></div>
@@ -176,5 +279,6 @@ document.getElementById('acts').addEventListener('click',e=>{const b=e.target.cl
 document.getElementById('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x===b));deal()});
 document.getElementById('next').onclick=()=>{deal();window.scrollTo(0,0)};
 document.getElementById('reset').onclick=()=>{st={n:0,ok:0,streak:0,best:0,miss:[]};save();stats()};
-document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#rulesForm,#tbl'))return;const k=e.key.toUpperCase();if('HSDPR'.includes(k)&&k.length===1)answer(k);else if(e.key===' '&&done){e.preventDefault();deal();window.scrollTo(0,0)}});
+document.getElementById('refill').onclick=document.getElementById('refill2').onclick=refill;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('betSheet').hidden){openSheet(false);return}if(e.target.closest&&e.target.closest('#rulesForm,#tbl'))return;const k=e.key.toUpperCase();if('HSDPR'.includes(k)&&k.length===1)answer(k);else if(e.key===' '&&done){e.preventDefault();deal();window.scrollTo(0,0)}});
 buildStrat();HE=houseEdge();table();rulesUI();heUI();stats();deal();calcDeltas();

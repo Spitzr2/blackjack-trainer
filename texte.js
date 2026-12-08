@@ -12,7 +12,7 @@ function why(h,X,r){
  let ex='';
  if(a==='R'){
   const alt=Object.keys(r).filter(k=>k!=='R').reduce((x,y)=>r[y].ev>r[x].ev?y:x);
-  ex=`Diese Hand ist gegen die ${dl} so schlecht, dass selbst die beste andere Option (${N[alt]}) im Schnitt ${eur1(r[alt].ev).replace('−','')} pro 100 € kostet. Beim Aufgeben bekommst du sofort die Hälfte deines Einsatzes zurück und verlierst genau 50 € – das ist hier das kleinere Übel.`;
+  ex=`Diese Hand ist gegen die ${dl} so schlecht, dass selbst die beste andere Option (${N[alt]}) im Schnitt ${eur1(r[alt].ev).replace('−','')} pro 100 $ kostet. Beim Aufgeben bekommst du sofort die Hälfte deines Einsatzes zurück und verlierst genau 50 $ – das ist hier das kleinere Übel.`;
   return{ex,tip};
  }
  if(h.t==='pair'){
@@ -64,14 +64,14 @@ function evHTML(h,pick,r,X){
   <div class="bar" aria-hidden="true"><i class="bw" style="width:${o.w*100}%"></i><i class="bp" style="width:${o.p*100}%"></i><i class="bl" style="width:${o.l*100}%"></i></div>
   <div class="evv ${o.ev>=0?'pos':'neg'}">${eur1(o.ev)}</div>
   <div class="pct">${k==='R'?'<span>Fester Verlust: halber Einsatz</span>':`<span>Gewinn ${pc(o.w)}</span><span>Push ${pc(o.p)}</span><span>Verlust ${pc(o.l)}</span>`}</div></div>`}).join('');
- const gap=v=>Math.abs(v*100).toFixed(1).replace('.',',')+' €';
+ const gap=v=>Math.abs(v*100).toFixed(1).replace('.',',')+' $';
  let cost='';
- if(pick!==best)cost=`<p class="cost">Dein Zug kostet dich im Schnitt <b>${gap(r[best].ev-r[pick].ev)}</b> pro 100 € Einsatz gegenüber ${N[best]}.</p>`;
- else{const sec=keys.filter(k=>k!==best).reduce((a,b)=>r[b].ev>r[a].ev?b:a);cost=`<p class="cost">Vorsprung vor der zweitbesten Option (${N[sec]}): <b>${gap(r[best].ev-r[sec].ev)}</b> pro 100 € Einsatz.</p>`}
+ if(pick!==best)cost=`<p class="cost">Dein Zug kostet dich im Schnitt <b>${gap(r[best].ev-r[pick].ev)}</b> pro 100 $ Einsatz gegenüber ${N[best]}.</p>`;
+ else{const sec=keys.filter(k=>k!==best).reduce((a,b)=>r[b].ev>r[a].ev?b:a);cost=`<p class="cost">Vorsprung vor der zweitbesten Option (${N[sec]}): <b>${gap(r[best].ev-r[sec].ev)}</b> pro 100 $ Einsatz.</p>`}
  if(best!==h.ans)cost+=`<p class="evnote">Hinweis: Bei genau diesen Karten liegt ${N[best]} um ${gap(r[best].ev-r[h.ans].ev)} vorn. Das hängt an den konkreten Karten, die schon aus dem Schuh sind – die Basic Strategy für ${handName(h)} gegen ${lbl(h.d)} bleibt trotzdem ${N[h.ans]}.</p>`;
  let bj='';
  if(h.d===11||h.d===10)bj=peeks(h.d)?` Der Dealer hat bereits nachgesehen und keinen Blackjack – die Werte gelten für diese Situation.`:`${R.peek==='ace'?' Bei deinen Regeln sieht der Dealer nur bei einem Ass nach, nicht bei einer Zehn.':''} Ohne Nachsehen hat der Dealer in ${pc(X.pBJ)} der Fälle Blackjack; dann verlierst du ${R.obo?'nur deinen Grundeinsatz – zusätzliche Einsätze für Double und Split bekommst du zurück':'alles, auch verdoppelte und gesplittete Einsätze'}. Das ist eingerechnet.`;
- return`<div class="ev"><h3>Alle Optionen im Vergleich (pro 100 € Einsatz)</h3>${rows}${cost}<p class="evnote">Der Betrag rechts zeigt, was du mit dieser Option auf lange Sicht im Schnitt gewinnst oder verlierst – der faire Vergleich, weil Double und Split mehr Geld riskieren. Der Balken zeigt, wie oft die Hand gewinnt (grün), unentschieden ausgeht (grau) oder verliert (rot)${h.t==='pair'?'; bei Split pro Hand':''}. Gerechnet mit deinen Tischregeln (${rulesSum()}).${bj}</p></div>`;
+ return`<div class="ev"><h3>Alle Optionen im Vergleich (pro 100 $ Einsatz)</h3>${rows}${cost}<p class="evnote">Der Betrag rechts zeigt, was du mit dieser Option auf lange Sicht im Schnitt gewinnst oder verlierst – der faire Vergleich, weil Double und Split mehr Geld riskieren. Der Balken zeigt, wie oft die Hand gewinnt (grün), unentschieden ausgeht (grau) oder verliert (rot)${h.t==='pair'?'; bei Split pro Hand':''}. Gerechnet mit deinen Tischregeln (${rulesSum()}).${bj}</p></div>`;
 }
 
 

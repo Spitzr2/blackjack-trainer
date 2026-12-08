@@ -29,10 +29,11 @@
 
 <section class="board" aria-label="Spieltisch">
  <button type="button" class="placard" id="placard"><span id="heLbl">Hausvorteil</span><b id="heVal">–</b></button>
- <div class="seat">Dealer</div>
+ <div class="seat" id="seat">Dealer</div>
  <div class="hand" id="dealer"></div>
  <svg class="print" viewBox="0 0 440 72" aria-hidden="true"><path id="arc" d="M24,6 Q220,66 416,6" fill="none"/><path d="M12,16 Q220,90 428,16" fill="none" stroke="rgba(227,192,111,.5)" stroke-width="1.5"/><text class="pay" x="220" y="12" text-anchor="middle" id="paytxt">BLACKJACK ZAHLT 3 ZU 2</text><text><textPath href="#arc" startOffset="50%" text-anchor="middle" id="felttxt">DEALER ZIEHT BIS 16 · STEHT AUF ALLEN 17</textPath></text></svg>
  <div class="hand" id="player"><div class="ring"></div></div>
+ <div class="hres" id="hres"></div>
  <div class="total" id="total"></div>
  <span class="note" id="note"></span>
 </section>
@@ -61,12 +62,24 @@
    <div class="st"><div class="v" id="sBest">0</div><div class="k">Beste Serie</div></div>
   </div>
   <button class="reset" id="reset">Statistik zurücksetzen</button>
+  <button class="reset" id="refill2">Konto auf 1.000 $ zurücksetzen</button>
  </div>
 </details>
 </div>
 
 <div class="dock">
  <div class="in">
+  <div class="betsheet" id="betSheet" hidden>
+   <div class="bsh"><span>Einsatz pro Hand</span><b id="betEdit">25 $</b></div>
+   <div class="chips" id="chips"><button type="button" class="chip c5" data-add="5">5</button><button type="button" class="chip c25" data-add="25">25</button><button type="button" class="chip c100" data-add="100">100</button><button type="button" class="chip c500" data-add="500">500</button></div>
+   <div class="bsrow"><button type="button" id="betClr">Löschen</button><button type="button" id="betMin">Min</button><button type="button" id="betMax">Max</button><button type="button" class="ok" id="betOk">Fertig</button></div>
+   <p class="bsnote" id="betNote"></p>
+   <button type="button" class="refill" id="refill" hidden>Konto neu aufladen: 1.000 $</button>
+  </div>
+  <div class="bank">
+   <div class="bal"><span>Konto</span><b id="bal">1.000 $</b><em id="bdelta" aria-live="polite"></em></div>
+   <button type="button" class="betbtn" id="betBtn" aria-expanded="false" aria-controls="betSheet"><i class="chip mini" aria-hidden="true"></i><span>Einsatz<b id="betVal">25 $</b></span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
   <button class="next" id="next">Nächste Hand <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div class="acts" id="acts">
    <button class="H" data-a="H"></button>

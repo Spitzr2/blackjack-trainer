@@ -5,7 +5,7 @@ const N={H:'Hit',S:'Stand',D:'Double',P:'Split',R:'Aufgeben'};
 const BN=N;
 const lbl=v=>v===11?'A':String(v);
 const pc=v=>Math.round(v*100)+'\u00a0%';
-const eur1=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1).replace('.',',')+' €';
+const eur1=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1).replace('.',',')+' $';
 
 /* ---- Tischregeln ---- */
 const DEF={bj:1.5,decks:6,h17:false,dbl:'any',das:true,sur:false,peek:'all',obo:false};
@@ -171,3 +171,48 @@ function rowRule(h){
  return keys.map(k=>`${N[k]} gegen ${rng(acts[k])}`).join(' · ');
 }
 
+
+/* ---- Hand ausspielen (für Einsätze) ----
+   Zieht Zufallskarten aus dem Schuh (R.decks Decks ohne die drei sichtbaren Karten) und spielt die
+   Hand mit der gewählten Aktion zu Ende. Danach spielt der Spieler optimal laut Rechenmodell
+   (Hit/Stand wie hitO, nach Split auch Double wie splitO), der Dealer nach S17/H17.
+   Mit Peek kann die Hole Card keinen Dealer-Blackjack ergeben (sonst gäbe es keine Entscheidung).
+   Ergebnis pro Hand: stake (1 = Grundeinsatz, 2 = verdoppelt) und res:
+   'win' | 'push' | 'lose' | 'bust' | 'sur' | 'dbj' (Dealer-Blackjack ohne Peek). */
+function makeShoe(visible){
+ const cnt={};for(const c of CARDS)cnt[c]=(c===10?16:4)*R.decks;
+ for(const v of visible)cnt[v]--;
+ return{
+  draw(){let n=0;for(const c of CARDS)n+=cnt[c];let x=Math.random()*n;
+   for(const c of CARDS){if(x<cnt[c]){cnt[c]--;return c}x-=cnt[c]}return 10},
+  put(c){cnt[c]++}
+ };
+}
+const handVal=cs=>cs.reduce(([t,s],c)=>add(t,s,c),[0,0]);
+function playOut(h,a){
+ const X=makeCtx([h.c[0],h.c[1],h.d],h.d),m={},shoe=makeShoe([h.c[0],h.c[1],h.d]);
+ const isBJ=c=>(h.d===11&&c===10)||(h.d===10&&c===11);
+ let hole=shoe.draw();
+ if(peeks(h.d))while(isBJ(hole)){shoe.put(hole);hole=shoe.draw()}
+ const dbj=isBJ(hole);
+ const hitOn=cs=>{for(;;){const[t,s]=handVal(cs);if(t>=21)return;if(hitO(t,s,X,m).ev>standO(t,X.D).ev)cs.push(shoe.draw());else return}};
+ const hands=[];
+ if(a==='R'||a==='S')hands.push({cs:[...h.c],stake:1,sur:a==='R'});
+ else if(a==='D')hands.push({cs:[...h.c,shoe.draw()],stake:2});
+ else if(a==='H'){const cs=[...h.c,shoe.draw()];hitOn(cs);hands.push({cs,stake:1})}
+ else for(let i=0;i<2;i++){ /* Split */
+  const x={cs:[h.p,shoe.draw()],stake:1,split:true};
+  if(h.p!==11){const[t,s]=handVal(x.cs),o={S:standO(t,X.D),H:hitO(t,s,X,m)};
+   if(canD(t,s,true))o.D=dblO(t,s,X);
+   const b=bestOf(o);
+   if(b==='D'){x.cs.push(shoe.draw());x.stake=2}else if(b==='H'){x.cs.push(shoe.draw());hitOn(x.cs)}}
+  hands.push(x);
+ }
+ const dc=[h.d,hole];
+ if(!dbj&&hands.some(x=>!x.sur&&handVal(x.cs)[0]<=21))
+  for(;;){const[t,s]=handVal(dc);if(t>=17&&!(R.h17&&t===17&&s>0))break;dc.push(shoe.draw())}
+ const dt=handVal(dc)[0];
+ for(const x of hands){const t=x.tot=handVal(x.cs)[0];
+  x.res=dbj?'dbj':x.sur?'sur':t>21?'bust':dt>21||t>dt?'win':t===dt?'push':'lose'}
+ return{dc,dt,dbj,hands};
+}
