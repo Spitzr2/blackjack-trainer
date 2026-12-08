@@ -4,8 +4,17 @@ Mobile-first Web-App zum Lernen und Üben der Blackjack Basic Strategy. UI-Sprac
 
 ## Aufbau
 
-- Alles steckt in einer einzigen Datei: `index.html` (HTML, CSS und JavaScript, keine Build-Tools, keine Abhängigkeiten außer der Google-Schriftart Rubik).
-- Lokal testen: `index.html` im Browser öffnen oder `python3 -m http.server` im Ordner starten.
+Keine Build-Tools, keine Abhängigkeiten außer der Google-Schriftart Rubik. Fünf Dateien:
+
+- `index.html`: nur die Struktur (HTML), bindet `styles.css` und die drei Scripts ein.
+- `styles.css`: alle Styles.
+- `engine.js`: Hilfsfunktionen (`lbl`, `pc`, `eur1`, `N`), Tischregeln (`R`, `RULES`, `rulesSum`, `peeks`), Rechenmodell, Strategietabelle (`buildStrat`, `rowRule`) und Hausvorteil (`houseEdge`). Kein DOM-Zugriff.
+- `texte.js`: Erklärtexte (`why`), EV-Vergleichsliste (`evHTML`), `handName`.
+- `ui.js`: Spiel, Anzeige, Regel-Panel, Hausvorteil-Anzeige, Event-Handler; startet die App in der letzten Zeile.
+
+Die Scripts sind normale (klassische) Scripts ohne Module, Ladereihenfolge engine → texte → ui. Ihre `const`/`let`/`function`-Namen auf oberster Ebene sind gemeinsam für alle drei Dateien sichtbar. Darum: keine doppelten Namen über Dateien hinweg, und Code, der beim Laden sofort läuft, darf nur auf Dinge aus derselben oder einer früheren Datei zugreifen (Funktionsaufrufe zur Laufzeit sind egal).
+
+- Lokal testen: `index.html` direkt im Browser öffnen oder `python -m http.server` im Ordner starten. In der Claude-App die Vorschau "trainer" aus `.claude/launch.json` nutzen (Port 8765) – die Datei-Vorschau lädt die getrennten CSS/JS-Dateien nicht.
 
 ## Funktionen
 
@@ -17,7 +26,7 @@ Mobile-first Web-App zum Lernen und Üben der Blackjack Basic Strategy. UI-Sprac
 - Strategietabelle wird aus den Regeln berechnet; Tippen auf ein Feld spielt genau diese Hand.
 - Statistik (Quote, Serie, beste Serie) und Regeln werden in `localStorage` gespeichert (`bjst`, `bjrules`).
 
-## Rechenmodell (im Script-Abschnitt "Rechenmodell")
+## Rechenmodell (`engine.js`)
 
 - `makeCtx(visible, up)`: Schuh mit `R.decks` Decks, die drei sichtbaren Karten sind entfernt. Ziehwahrscheinlichkeiten bleiben danach fest (keine weitere Entnahme – Näherung).
 - Dealer-Verteilung (17–21, Bust) bedingt auf "kein Dealer-Blackjack"; wo der Dealer nicht nachsieht (`peeks(up)`), wird das Blackjack-Risiko danach eingerechnet (Verlust des ganzen Einsatzes, bei Double/Split doppelt; mit OBO nur einfach).
@@ -36,4 +45,4 @@ Mobile-first Web-App zum Lernen und Üben der Blackjack Basic Strategy. UI-Sprac
 
 - Script-Fehler legen die ganze App lahm: nach Änderungen die Browser-Konsole prüfen.
 - Auf 360–390 px Breite testen (Handy); die Aktionsleiste ist unten fixiert.
-- Erklärtexte (`why()`) hängen an der berechneten Antwort `h.ans`; Merksätze werden aus der Tabelle erzeugt (`rowRule()`).
+- Erklärtexte (`why()` in `texte.js`) hängen an der berechneten Antwort `h.ans`; Merksätze werden aus der Tabelle erzeugt (`rowRule()` in `engine.js`).

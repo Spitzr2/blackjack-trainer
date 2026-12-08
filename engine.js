@@ -1,0 +1,173 @@
+/* Blackjack Strategie-Trainer – Regeln, Rechenmodell, Strategietabelle, Hausvorteil */
+const UP=[2,3,4,5,6,7,8,9,10,11];
+const CARDS=UP;
+const N={H:'Hit',S:'Stand',D:'Double',P:'Split',R:'Aufgeben'};
+const BN=N;
+const lbl=v=>v===11?'A':String(v);
+const pc=v=>Math.round(v*100)+'\u00a0%';
+const eur1=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1).replace('.',',')+' €';
+
+/* ---- Tischregeln ---- */
+const DEF={bj:1.5,decks:6,h17:false,dbl:'any',das:true,sur:false,peek:'all',obo:false};
+let R=Object.assign({},DEF);
+try{const s=JSON.parse(localStorage.getItem('bjrules'));if(s)R=Object.assign(R,s)}catch(e){}
+if(R.peek===true)R.peek='all';else if(R.peek===false)R.peek='none'; /* alte gespeicherte Regeln */
+const RULES=[
+ {k:'bj',t:'Blackjack zahlt',o:[[1.5,'3 zu 2'],[1.2,'6 zu 5'],[1,'1 zu 1']]},
+ {k:'decks',t:'Anzahl Decks',o:[[1,'1'],[2,'2'],[4,'4'],[6,'6'],[8,'8']]},
+ {k:'h17',t:'Dealer bei Soft 17',o:[[false,'Bleibt stehen (S17)'],[true,'Zieht (H17)']]},
+ {k:'dbl',t:'Verdoppeln erlaubt',o:[['any','Mit allen 2 Karten'],['9-11','Nur 9–11'],['10-11','Nur 10–11']]},
+ {k:'das',t:'Verdoppeln nach Split',o:[[true,'Erlaubt'],[false,'Nicht erlaubt']]},
+ {k:'sur',t:'Aufgeben (Late Surrender)',o:[[false,'Nicht erlaubt'],[true,'Erlaubt']]},
+ {k:'peek',t:'Dealer prüft auf Blackjack (Peek)',o:[['all','Bei Ass und Zehn (USA)'],['ace','Nur bei Ass'],['none','Nie (Europa)']]},
+ {k:'obo',t:'Dealer-Blackjack ohne Peek: du verlierst',o:[[false,'Alle Einsätze'],[true,'Nur den Grundeinsatz (OBO)']],show:()=>R.peek!=='all'}
+];
+for(const g of RULES)if(!g.o.some(o=>o[0]===R[g.k]))R[g.k]=DEF[g.k];
+/* Hat der Dealer bei dieser offenen Karte schon auf Blackjack geprüft? */
+const peeks=up=>up===11?R.peek!=='none':up===10?R.peek==='all':true;
+const PAY={1.5:'3 zu 2',1.2:'6 zu 5',1:'1 zu 1'};
+function rulesSum(){
+ const pk={all:'Peek',ace:'Peek nur bei Ass',none:'kein Peek'}[R.peek]+(R.peek!=='all'&&R.obo?' (OBO)':'');
+ return`BJ ${PAY[R.bj].replace(' zu ',':')} · ${R.decks} ${R.decks===1?'Deck':'Decks'} · ${R.h17?'H17':'S17'} · ${R.dbl==='any'?'Double alle':R.dbl==='9-11'?'Double 9–11':'Double 10–11'} · ${R.das?'DAS':'kein DAS'} · ${R.sur?'Surrender':'kein Surrender'} · ${pk}`;
+}
+
+/* ---- Rechenmodell ----
+   Schuh mit R.decks Decks, die sichtbaren Karten (deine 2 + Dealer-Karte) sind entfernt.
+   Dealer zieht nach den Regeln (S17/H17). Gerechnet wird für den Fall "Dealer hat keinen Blackjack";
+   ohne Peek wird das Blackjack-Risiko danach eingerechnet. Split: ohne erneutes Splitten. */
+function add(t,s,c){t+=c;if(c===11)s++;while(t>21&&s){t-=10;s--}return[t,s]}
+function makeCtx(visible,up){
+ const cnt={};for(const c of CARDS)cnt[c]=(c===10?16:4)*R.decks;
+ for(const v of visible)cnt[v]--;
+ const tot=CARDS.reduce((a,c)=>a+cnt[c],0);
+ const CP=c=>cnt[c]/tot;
+ const memo={};
+ function dFrom(t,s){
+  if(t>21)return[0,0,0,0,0,1];
+  if(t>=17&&!(R.h17&&t===17&&s>0)){const r=[0,0,0,0,0,0];r[t-17]=1;return r}
+  const k=t+'/'+s;if(memo[k])return memo[k];
+  const r=[0,0,0,0,0,0];
+  for(const c of CARDS){const[a,b]=add(t,s,c);const x=dFrom(a,b);for(let i=0;i<6;i++)r[i]+=CP(c)*x[i]}
+  return memo[k]=r;
+ }
+ const D=[0,0,0,0,0,0];let n=0;
+ for(const h of CARDS){
+  if((up===11&&h===10)||(up===10&&h===11))continue;
+  const p=CP(h);n+=p;const[a,b]=add(up,up===11?1:0,h);const x=dFrom(a,b);
+  for(let i=0;i<6;i++)D[i]+=p*x[i];
+ }
+ for(let i=0;i<6;i++)D[i]/=n;
+ const pBJ=up===11?CP(10):up===10?CP(11):0;
+ return{CP,D,pBJ};
+}
+const O=(w,p,l,ev)=>({w,p,l,ev:ev===undefined?w-l:ev});
+function mix(list){const r=O(0,0,0,0);for(const[p,o]of list){r.w+=p*o.w;r.p+=p*o.p;r.l+=p*o.l;r.ev+=p*o.ev}return r}
+function canD(t,s,split){
+ if(split&&!R.das)return false;
+ if(R.dbl==='any')return true;
+ if(s>0)return false;
+ return R.dbl==='9-11'?t>=9&&t<=11:t>=10&&t<=11;
+}
+function standO(T,D){
+ if(T>21)return O(0,0,1);
+ let w=D[5],p=0;
+ for(let i=0;i<5;i++){const v=17+i;if(T>v)w+=D[i];else if(T===v)p+=D[i]}
+ return O(w,p,1-w-p);
+}
+function hitO(t,s,X,m){
+ const k=t+'/'+s;if(m[k])return m[k];
+ const r=mix(CARDS.map(c=>{const[a,b]=add(t,s,c);if(a>21)return[X.CP(c),O(0,0,1)];
+  const st=standO(a,X.D),hi=a>=21?st:hitO(a,b,X,m);return[X.CP(c),hi.ev>st.ev?hi:st]}));
+ return m[k]=r;
+}
+function dblO(t,s,X){
+ const r=mix(CARDS.map(c=>{const[a]=add(t,s,c);return[X.CP(c),standO(a,X.D)]}));
+ r.ev*=2;return r;
+}
+function splitO(p,X,m){
+ const hand=mix(CARDS.map(c=>{const[a,b]=add(p,p===11?1:0,c);
+  if(p===11)return[X.CP(c),standO(a,X.D)];
+  const opts=[standO(a,X.D),hitO(a,b,X,m)];if(canD(a,b,true))opts.push(dblO(a,b,X));
+  return[X.CP(c),opts.reduce((x,y)=>y.ev>x.ev?y:x)]}));
+ return{w:hand.w,p:hand.p,l:hand.l,ev:hand.ev*2};
+}
+function startState(h){
+ if(h.t==='hard')return[h.tot,0];if(h.t==='soft')return[11+h.x,1];
+ return add(h.p,h.p===11?1:0,h.p);
+}
+function evaluate(h){
+ const X=makeCtx([h.c[0],h.c[1],h.d],h.d),m={};
+ const[t,s]=startState(h);
+ const r={H:hitO(t,s,X,m),S:standO(t,X.D)};
+ if(canD(t,s,false))r.D=dblO(t,s,X);
+ if(h.t==='pair')r.P=splitO(h.p,X,m);
+ if(R.sur)r.R=O(0,0,1,-0.5);
+ if(!peeks(h.d)&&X.pBJ>0){
+  const pb=X.pBJ,stake=R.obo?{H:1,S:1,D:1,P:1,R:1}:{H:1,S:1,D:2,P:2,R:1};
+  for(const k in r){const o=r[k];r[k]={w:o.w*(1-pb),p:o.p*(1-pb),l:o.l*(1-pb)+pb,ev:o.ev*(1-pb)-stake[k]*pb}}
+ }
+ return{r,X};
+}
+const bestOf=r=>Object.keys(r).reduce((a,b)=>r[b].ev>r[a].ev?b:a);
+function avail(h,k){
+ if(k==='P')return h.t==='pair';
+ if(k==='R')return R.sur;
+ if(k==='D'){const[t,s]=startState(h);return canD(t,s,false)}
+ return true;
+}
+
+/* ---- Strategietabelle aus den Regeln berechnen ---- */
+const cls=h=>h.t+':'+(h.t==='hard'?h.tot:h.t==='soft'?h.x:h.p);
+let STRAT={};
+function buildStrat(){
+ STRAT={};
+ /* harte Hände: Durchschnitt über alle Kartenkombinationen dieser Summe, gewichtet nach Häufigkeit */
+ for(let t=5;t<=17;t++)for(const d of UP){
+  const sum={};let wsum=0;
+  for(let a=2;a<=10;a++)for(let b=a+1;b<=10;b++){if(a+b!==t)continue;
+   const w=(a===10?4:1)*(b===10?4:1);wsum+=w;
+   const r=evaluate({t:'hard',tot:t,c:[a,b],d}).r;
+   for(const k in r)sum[k]=(sum[k]||0)+w*r[k].ev}
+  STRAT['hard:'+t+':'+d]=Object.keys(sum).reduce((x,y)=>sum[y]>sum[x]?y:x);
+ }
+ const hs=[];
+ for(let x=2;x<=9;x++)hs.push({t:'soft',x,c:[11,x]});
+ for(let p=2;p<=11;p++)hs.push({t:'pair',p,c:[p,p]});
+ for(const h of hs)for(const d of UP){const hh=Object.assign({},h,{d});STRAT[cls(hh)+':'+d]=bestOf(evaluate(hh).r)}
+}
+const stratFor=h=>STRAT[cls(h)+':'+h.d];
+
+/* ---- Hausvorteil ----
+   Erwartungswert einer ganzen Runde mit der Strategietabelle (STRAT), gewichtet über alle
+   Startkarten und Dealer-Karten. Gleiche Näherungen wie oben (kein Resplit, feste
+   Ziehwahrscheinlichkeiten nach den ersten drei Karten). Ergebnis: Hausvorteil als Anteil (0.005 = 0,5 %). */
+function roundEV(a,b,d){ /* a<=b, Ass = 11 */
+ if(a===10&&b===11){const pb=makeCtx([a,b,d],d).pBJ;return(1-pb)*R.bj} /* Blackjack: Push gegen Dealer-Blackjack */
+ const h=a===b?{t:'pair',p:a,c:[a,b],d}:b===11?{t:'soft',x:a,c:[11,a],d}:{t:'hard',tot:a+b,c:[a,b],d};
+ const{r,X}=evaluate(h);
+ const act=h.t==='hard'&&h.tot>17?'S':stratFor(h);
+ const v=r[act].ev;
+ return peeks(d)?(1-X.pBJ)*v-X.pBJ:v; /* mit Peek: bei Dealer-Blackjack nur Grundeinsatz verloren */
+}
+function houseEdge(){
+ const cnt={};for(const c of CARDS)cnt[c]=(c===10?16:4)*R.decks;
+ const n=52*R.decks,cache={};let ev=0;
+ for(const a of CARDS){const pa=cnt[a]/n;cnt[a]--;
+  for(const b of CARDS){const pb=cnt[b]/(n-1);cnt[b]--;
+   for(const d of CARDS){const pd=cnt[d]/(n-2),lo=Math.min(a,b),hi=Math.max(a,b),k=lo+','+hi+','+d;
+    if(cache[k]===undefined)cache[k]=roundEV(lo,hi,d);
+    ev+=pa*pb*pd*cache[k]}
+   cnt[b]++}
+  cnt[a]++}
+ return-ev;
+}
+let HE=0;
+function rowRule(h){
+ const acts={};
+ for(const d of UP){const a=STRAT[cls(h)+':'+d];(acts[a]=acts[a]||[]).push(d)}
+ const keys=Object.keys(acts);
+ if(keys.length===1)return'immer '+N[keys[0]];
+ const rng=ds=>{const out=[];let s=ds[0],p=ds[0];for(const d of ds.slice(1).concat([99])){if(d===p+1){p=d;continue}out.push(s===p?lbl(s):lbl(s)+'–'+lbl(p));s=p=d}return out.join(', ')};
+ return keys.map(k=>`${N[k]} gegen ${rng(acts[k])}`).join(' · ');
+}
+
