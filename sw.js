@@ -1,8 +1,8 @@
 /* Offline-Unterstützung: Online wird immer die aktuelle Version geladen (und gespeichert),
    offline kommt sie aus dem Zwischenspeicher. Neue Dateien hier eintragen und CACHE hochzählen. */
-const CACHE='bjt-v1';
+const CACHE='bjt-v2';
 const FILES=['./','index.html','styles.css','engine.js','texte.js','ui.js','manifest.webmanifest',
- 'icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
+ 'icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','fonts/rubik-latin.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

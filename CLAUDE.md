@@ -4,7 +4,7 @@ Mobile-first Web-App zum Lernen und Üben der Blackjack Basic Strategy. UI-Sprac
 
 ## Aufbau
 
-Keine Build-Tools, keine Abhängigkeiten außer der Google-Schriftart Rubik. Dateien:
+Keine Build-Tools, keine externen Abhängigkeiten. Die Schrift Rubik liegt lokal in `fonts/` (variable woff2, Latin, SIL OFL – Lizenz in `fonts/OFL.txt`); bitte keine Dienste von Drittanbietern einbinden (Google Fonts, CDNs, Analytics), sonst stimmt der Datenschutzhinweis nicht mehr. Dateien:
 
 - `index.html`: nur die Struktur (HTML), bindet `styles.css` und die drei Scripts ein.
 - `styles.css`: alle Styles.
@@ -33,6 +33,7 @@ Die Scripts sind normale (klassische) Scripts ohne Module, Ladereihenfolge engin
 - Hausvorteil: Schild oben links auf dem Filz (Tippen öffnet die Tischregeln), im Regel-Panel eine Skala und an jedem Regel-Knopf die Änderung des Hausvorteils, wenn nur diese Regel umgestellt wird (im Hintergrund nacheinander berechnet, `calcDeltas()`). Die Auszahlung steht auch auf dem Filz.
 - Quote und Serie: Schild oben rechts auf dem Filz (Tippen öffnet die Statistik).
 - Konto (Währung $, nur im Spiel): oben rechts im Kopf, Start 1.000 $, mit kurz eingeblendetem Gewinn/Verlust. Abrechnung: Gewinn 1:1, Blackjack nach `R.bj`, Push, Surrender −½, Dealer-Blackjack ohne Peek je nach OBO. Double und Split brauchen weiteres Geld; reicht das Konto nicht, „for less“ (so viel wie da ist). Einsatz größer als Konto → Einsatz = Konto. Konto unter 5 $ → Hände ohne Einsatz, Nachladen auf 1.000 $ über die Einsatzleiste oder unter Statistik.
+- „Über die App · Datenschutz“ (unten): Spielgeld-Hinweis, Datenschutz (nur localStorage, Hosting über GitHub Pages), Schrift-Lizenz.
 - Statistik (Quote, Serie, beste Serie, Züge bewertet, Ø Zeit im Quick Training `qn`/`qt`, offene Fehler), Regeln, Modus und Konto werden in `localStorage` gespeichert (`bjst`, `bjrules`, `bjmode`, `bjbank` = `{bal, bet}`; Geld auf dem Tisch zählt beim Speichern zum Konto).
 
 ## Rechenmodell (`engine.js`)
