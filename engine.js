@@ -135,7 +135,7 @@ function buildStrat(){
  for(let p=2;p<=11;p++)hs.push({t:'pair',p,c:[p,p]});
  for(const h of hs)for(const d of UP){const hh=Object.assign({},h,{d});STRAT[cls(hh)+':'+d]=bestOf(evaluate(hh).r)}
 }
-const stratFor=h=>STRAT[cls(h)+':'+h.d];
+const stratFor=h=>h.t==='hard'&&h.tot>17?'S':STRAT[cls(h)+':'+h.d]; /* harte 18–20: immer Stand */
 
 /* ---- Hausvorteil ----
    Erwartungswert einer ganzen Runde mit der Strategietabelle (STRAT), gewichtet über alle
@@ -172,13 +172,8 @@ function rowRule(h){
 }
 
 
-/* ---- Hand ausspielen (für Einsätze) ----
-   Zieht Zufallskarten aus dem Schuh (R.decks Decks ohne die drei sichtbaren Karten) und spielt die
-   Hand mit der gewählten Aktion zu Ende. Danach spielt der Spieler optimal laut Rechenmodell
-   (Hit/Stand wie hitO, nach Split auch Double wie splitO), der Dealer nach S17/H17.
-   Mit Peek kann die Hole Card keinen Dealer-Blackjack ergeben (sonst gäbe es keine Entscheidung).
-   Ergebnis pro Hand: stake (1 = Grundeinsatz, 2 = verdoppelt) und res:
-   'win' | 'push' | 'lose' | 'bust' | 'sur' | 'dbj' (Dealer-Blackjack ohne Peek). */
+/* ---- Echtes Spiel: Schuh, Starthand, Folgezüge ---- */
+/* Schuh mit R.decks Decks ohne die schon sichtbaren Karten; Ziehen ohne Zurücklegen. */
 function makeShoe(visible){
  const cnt={};for(const c of CARDS)cnt[c]=(c===10?16:4)*R.decks;
  for(const v of visible)cnt[v]--;
@@ -188,31 +183,23 @@ function makeShoe(visible){
   put(c){cnt[c]++}
  };
 }
-const handVal=cs=>cs.reduce(([t,s],c)=>add(t,s,c),[0,0]);
-function playOut(h,a){
- const X=makeCtx([h.c[0],h.c[1],h.d],h.d),m={},shoe=makeShoe([h.c[0],h.c[1],h.d]);
- const isBJ=c=>(h.d===11&&c===10)||(h.d===10&&c===11);
- let hole=shoe.draw();
- if(peeks(h.d))while(isBJ(hole)){shoe.put(hole);hole=shoe.draw()}
- const dbj=isBJ(hole);
- const hitOn=cs=>{for(;;){const[t,s]=handVal(cs);if(t>=21)return;if(hitO(t,s,X,m).ev>standO(t,X.D).ev)cs.push(shoe.draw());else return}};
- const hands=[];
- if(a==='R'||a==='S')hands.push({cs:[...h.c],stake:1,sur:a==='R'});
- else if(a==='D')hands.push({cs:[...h.c,shoe.draw()],stake:2});
- else if(a==='H'){const cs=[...h.c,shoe.draw()];hitOn(cs);hands.push({cs,stake:1})}
- else for(let i=0;i<2;i++){ /* Split */
-  const x={cs:[h.p,shoe.draw()],stake:1,split:true};
-  if(h.p!==11){const[t,s]=handVal(x.cs),o={S:standO(t,X.D),H:hitO(t,s,X,m)};
-   if(canD(t,s,true))o.D=dblO(t,s,X);
-   const b=bestOf(o);
-   if(b==='D'){x.cs.push(shoe.draw());x.stake=2}else if(b==='H'){x.cs.push(shoe.draw());hitOn(x.cs)}}
-  hands.push(x);
+const handVal=cs=>cs.reduce(([t,s],c)=>add(t,s,c),[0,0]); /* [Summe, Anzahl Asse als 11] */
+/* Zwei Startkarten → Hand-Objekt wie im Trainer ({t:'hard'|'soft'|'pair'|'bj', ...}) */
+function startHand(c1,c2,up){
+ if(c1===c2)return{t:'pair',p:c1,c:[c1,c2],d:up};
+ if(c1===11||c2===11){const x=c1===11?c2:c1;return x===10?{t:'bj',c:[11,10],d:up}:{t:'soft',x,c:[11,x],d:up}}
+ return{t:'hard',tot:c1+c2,c:[c1,c2],d:up};
+}
+/* Optionen für einen Folgezug (nach Hit oder Split): Stand, Hit und – wenn erlaubt – Double.
+   Gerechnet mit einem Schuh, aus dem nur die Dealer-Karte fehlt (total-dependent wie Strategietabellen),
+   ohne Peek inkl. Dealer-Blackjack-Risiko. */
+function optionsAfter(vals,up,dbl){
+ const X=makeCtx([up],up),m={},[t,s]=handVal(vals);
+ const r={S:standO(t,X.D),H:hitO(t,s,X,m)};
+ if(dbl)r.D=dblO(t,s,X);
+ if(!peeks(up)&&X.pBJ>0){
+  const pb=X.pBJ,stake={H:1,S:1,D:R.obo?1:2};
+  for(const k in r){const o=r[k];r[k]={w:o.w*(1-pb),p:o.p*(1-pb),l:o.l*(1-pb)+pb,ev:o.ev*(1-pb)-stake[k]*pb}}
  }
- const dc=[h.d,hole];
- if(!dbj&&hands.some(x=>!x.sur&&handVal(x.cs)[0]<=21))
-  for(;;){const[t,s]=handVal(dc);if(t>=17&&!(R.h17&&t===17&&s>0))break;dc.push(shoe.draw())}
- const dt=handVal(dc)[0];
- for(const x of hands){const t=x.tot=handVal(x.cs)[0];
-  x.res=dbj?'dbj':x.sur?'sur':t>21?'bust':dt>21||t>dt?'win':t===dt?'push':'lose'}
- return{dc,dt,dbj,hands};
+ return r;
 }
