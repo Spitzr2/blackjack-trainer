@@ -17,6 +17,8 @@ Die Scripts sind normale (klassische) Scripts ohne Module, Ladereihenfolge engin
 
 - Lokal testen: `index.html` direkt im Browser öffnen oder `python -m http.server` im Ordner starten. In der Claude-App die Vorschau "trainer" aus `.claude/launch.json` nutzen (Port 8765) – die Datei-Vorschau lädt die getrennten CSS/JS-Dateien nicht.
 
+- Online: https://spitzr2.github.io/blackjack-trainer/ (GitHub Pages aus Branch `main`, Repository `Spitzr2/blackjack-trainer`, öffentlich). Jeder Push auf `main` geht nach ca. 1 Minute live. Commits laufen unter `Spitzr2` mit der GitHub-noreply-Adresse (lokal in `.git/config` gesetzt) – keine persönlichen Daten committen. Nach Änderungen an App-Dateien in `sw.js` `CACHE` hochzählen, damit installierte Apps die neue Version sicher bekommen.
+
 ## Funktionen
 
 - Drei Modi, Auswahl über das Menü oben links (Variable `app` in `ui.js`, gespeichert in `bjmode` = `{app, pick}`). Elemente nur für einen Modus tragen die Klassen `g-only` / `q-only` / `c-only` / `no-count` (gesteuert über `body[data-app]`). Wechsel aus dem Spiel nur zwischen zwei Händen.
