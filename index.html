@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BJ Trainer">
 </head>
-<body>
+<body data-app="game">
 <div class="app">
 
 <header class="top">
@@ -24,62 +24,118 @@
   <span class="mt"><b id="appName">Spiel</b><small>Blackjack Trainer</small></span>
   <svg class="chev" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
  </button>
- <div class="menu" id="menu" role="menu" aria-label="Modus wählen" hidden>
+ <div class="menu" id="menu" role="menu" aria-label="Menü" hidden>
+  <p class="mh">Modus</p>
   <button type="button" role="menuitemradio" data-app="game" aria-checked="true"><span class="mi g" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg></span><span><b>Spiel</b><small>Echter Tisch mit Einsatz und Konto. Alle Hände kommen aus dem Schuh, der Dealer spielt aus.</small></span></button>
-  <button type="button" role="menuitemradio" data-app="quick" aria-checked="false"><span class="mi q" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg></span><span><b>Quick Training</b><small>Nur Entscheidungen, so schnell und richtig wie möglich. Hände wählbar, inklusive „Meine Fehler“.</small></span></button>
+  <button type="button" role="menuitemradio" data-app="quick" aria-checked="false"><span class="mi q" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg></span><span><b>Quick Training</b><small>Nur Entscheidungen. Hände wählbar, inklusive deiner Fehler zum Wiederholen.</small></span></button>
   <button type="button" role="menuitemradio" data-app="count" aria-checked="false"><span class="mi c" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3.5h8.5a2 2 0 012 2V17"/><path d="M9.5 10.5v4M7.5 12.5h4"/></svg></span><span><b>Card Counting <em>Bald</em></b><small>Karten zählen mit durchgehendem Schuh – kommt in einem späteren Update.</small></span></button>
+  <p class="mh">Mehr</p>
+  <div class="mgrid">
+   <button type="button" role="menuitem" data-sheet="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>Tischregeln</button>
+   <button type="button" role="menuitem" data-sheet="table"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/></svg>Strategietabelle</button>
+   <button type="button" role="menuitem" data-sheet="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</button>
+   <button type="button" role="menuitem" data-sheet="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Über · Datenschutz</button>
+   <button type="button" role="menuitemcheckbox" id="sndBtn" aria-checked="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span id="sndTxt">Sound an</span></button>
+   <button type="button" role="menuitem" data-intro><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17v.5"/></svg>Einführung</button>
+  </div>
  </div>
- <div class="pill konto g-only"><b id="bal">1.000 $</b><span>Konto</span><em id="bdelta" aria-live="polite"></em></div>
- <div class="pill q-only" title="Durchschnittliche Antwortzeit in dieser Sitzung"><b id="qpillV">–</b><span>Ø Zeit</span></div>
+ <div class="pill konto g-only"><b id="bal">1.000 $</b><span id="balLbl" aria-live="polite">Konto</span></div>
 </header>
-<nav class="modes q-only" id="picks" aria-label="Welche Hände üben">
- <button data-m="all" aria-pressed="true">Alle Hände</button>
- <button data-m="hard" aria-pressed="false">Hart</button>
- <button data-m="soft" aria-pressed="false">Soft</button>
- <button data-m="pair" aria-pressed="false">Paare</button>
- <button data-m="miss" aria-pressed="false">Meine Fehler <span class="cnt" id="missCnt"></span></button>
-</nav>
-<div class="qhud q-only" aria-label="Diese Sitzung">
- <span><b id="qN">0</b> Hände</span><span><b id="qAcc">–</b> richtig</span><span>Ø <b id="qT">–</b></span><span>Serie <b id="qS">0</b></span>
- <button type="button" id="qReset" aria-label="Sitzung neu starten" title="Sitzung neu starten"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8.5M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+
+<main class="layout">
+ <div class="col-main">
+  <nav class="picks q-only" id="picks" aria-label="Welche Hände üben">
+   <button data-m="all" aria-pressed="true">Alle</button>
+   <button data-m="hard" aria-pressed="false">Hart</button>
+   <button data-m="soft" aria-pressed="false">Soft</button>
+   <button data-m="pair" aria-pressed="false">Paare</button>
+   <button data-m="miss" aria-pressed="false">Fehler<span class="cnt" id="missCnt"></span></button>
+  </nav>
+  <div class="qhud q-only" aria-label="Diese Sitzung">
+   <span><b id="qN">0</b> Hände</span><span><b id="qAcc">–</b> richtig</span><span>Ø <b id="qT">–</b></span><span>Serie <b id="qS">0</b></span>
+   <button type="button" id="qReset" aria-label="Sitzung neu starten" title="Sitzung neu starten"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8.5M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+
+  <section class="board no-count" id="board" aria-label="Spieltisch">
+   <button type="button" class="placard g-only" id="placard"><span id="heLbl">Hausvorteil</span><b id="heVal">–</b></button>
+   <button type="button" class="placard r g-only" id="statPl" aria-label="Statistik öffnen"><span>Quote · Serie</span><b><span id="sAcc">–</span> · <span id="sStreak">0</span></b></button>
+   <div class="shoe g-only" id="shoe" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
+   <div class="seat" id="seat">Dealer</div>
+   <div class="hand" id="dealer"></div>
+   <svg class="print g-only" viewBox="0 0 440 72" aria-hidden="true"><path id="arc" d="M24,6 Q220,66 416,6" fill="none"/><path d="M12,16 Q220,90 428,16" fill="none" stroke="rgba(227,192,111,.5)" stroke-width="1.5"/><text class="pay" x="220" y="12" text-anchor="middle" id="paytxt">BLACKJACK ZAHLT 3 ZU 2</text><text><textPath href="#arc" startOffset="50%" text-anchor="middle" id="felttxt">DEALER ZIEHT BIS 16 · STEHT AUF ALLEN 17</textPath></text></svg>
+   <div class="gap q-only" aria-hidden="true"></div>
+   <div class="hand" id="player"><div class="ring"></div></div>
+   <div class="hres" id="hres"></div>
+   <div class="total" id="total"></div>
+   <span class="note" id="note"></span>
+   <div class="banner" id="banner" role="status" hidden></div>
+  </section>
+
+  <section class="soon c-only" id="countPh">
+   <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 3.5h8.5a2 2 0 012 2V17" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 10.5v4M7.5 12.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+   <h2>Card Counting</h2>
+   <p>Dieser Modus kommt in einem späteren Update: ein durchgehender Schuh, Running Count und True Count zählen und die wichtigsten Abweichungen von der Basic Strategy.</p>
+   <button type="button" class="reset" data-go="quick">Zum Quick Training</button>
+  </section>
+
+  <div class="dock no-count" id="dock">
+   <div class="in">
+    <div class="sumbar" id="sumbar" aria-live="polite" hidden></div>
+    <div class="status" id="status" role="status" hidden></div>
+    <div class="betbar" id="betbar">
+     <div class="betedit" id="betEdit" hidden>
+      <div class="chips" id="chips"><button type="button" class="chip c5" data-add="5" aria-label="5 $ dazu">5</button><button type="button" class="chip c25" data-add="25" aria-label="25 $ dazu">25</button><button type="button" class="chip c100" data-add="100" aria-label="100 $ dazu">100</button><button type="button" class="chip c500" data-add="500" aria-label="500 $ dazu">500</button></div>
+      <div class="btools">
+       <button type="button" class="bq" id="betUndo" aria-label="Letzte Änderung zurücknehmen"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Zurück</button>
+       <button type="button" class="bq" id="betHalf" aria-label="Einsatz halbieren">½</button>
+       <button type="button" class="bq" id="betDbl" aria-label="Einsatz verdoppeln">2×</button>
+       <button type="button" class="bq" id="betClr" aria-label="Einsatz löschen"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Löschen</button>
+      </div>
+     </div>
+     <div class="dealrow">
+      <button type="button" class="betpill" id="betToggle" aria-expanded="false" aria-controls="betEdit"><small>Einsatz</small><b id="betAmt">25 $</b><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="deal" id="dealBtn"><span id="dealTxt">Austeilen</span><small id="dealSub"></small><kbd>Leertaste</kbd></button>
+     </div>
+     <button type="button" class="refill" id="refill" hidden>Konto neu aufladen: 1.000 $</button>
+    </div>
+    <div class="acts" id="acts" hidden>
+     <button class="H" data-a="H"></button>
+     <button class="S" data-a="S"></button>
+     <button class="D" data-a="D"></button>
+     <button class="P" data-a="P"></button>
+     <button class="R" data-a="R" hidden></button>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <aside class="col-side">
+  <section class="sheet side no-count" id="sh-fb" aria-labelledby="t-fb">
+   <div class="sh-head"><h2 id="t-fb">Auswertung</h2><button type="button" class="sh-x" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+   <div class="sh-body"><div class="fb" id="fb"></div></div>
+  </section>
+  <section class="sheet side" id="sh-table" aria-labelledby="t-table">
+   <div class="sh-head"><h2 id="t-table">Strategietabelle</h2><button type="button" class="sh-x" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+   <div class="sh-body">
+    <p class="tnote" id="tnote"></p>
+    <div class="legend"><span class="H"><i></i>Hit</span><span class="S"><i></i>Stand</span><span class="D"><i></i>Double</span><span class="P"><i></i>Split</span><span class="R" id="legR"><i></i>Aufgeben</span><span class="mxl"><i></i>Offener Fehler</span></div>
+    <div class="grid"><table id="tbl"></table></div>
+   </div>
+  </section>
+ </aside>
+</main>
 </div>
 
-<section class="board no-count" aria-label="Spieltisch">
- <button type="button" class="placard" id="placard"><span id="heLbl">Hausvorteil</span><b id="heVal">–</b></button>
- <button type="button" class="placard r" id="statPl" aria-label="Statistik öffnen"><span>Quote · Serie</span><b><span id="sAcc">–</span> · <span id="sStreak">0</span></b></button>
- <div class="seat" id="seat">Dealer</div>
- <div class="hand" id="dealer"></div>
- <svg class="print" viewBox="0 0 440 72" aria-hidden="true"><path id="arc" d="M24,6 Q220,66 416,6" fill="none"/><path d="M12,16 Q220,90 428,16" fill="none" stroke="rgba(227,192,111,.5)" stroke-width="1.5"/><text class="pay" x="220" y="12" text-anchor="middle" id="paytxt">BLACKJACK ZAHLT 3 ZU 2</text><text><textPath href="#arc" startOffset="50%" text-anchor="middle" id="felttxt">DEALER ZIEHT BIS 16 · STEHT AUF ALLEN 17</textPath></text></svg>
- <div class="hand" id="player"><div class="ring"></div></div>
- <div class="hres" id="hres"></div>
- <div class="total" id="total"></div>
- <span class="note" id="note"></span>
-</section>
-
-<section class="fb no-count" id="fb" aria-live="polite" hidden></section>
-
-<section class="soon c-only" id="countPh">
- <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 3.5h8.5a2 2 0 012 2V17" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 10.5v4M7.5 12.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
- <h2>Card Counting</h2>
- <p>Dieser Modus kommt in einem späteren Update: ein durchgehender Schuh, Running Count und True Count zählen und die wichtigsten Abweichungen von der Basic Strategy.</p>
- <button type="button" class="reset" data-go="quick">Zum Quick Training</button>
-</section>
-
-<details class="rules" id="rulesBox">
- <summary><span>Tischregeln<span class="rsum" id="rsum"></span></span></summary>
- <div class="inner" id="rulesForm"></div>
-</details>
-<details id="tdet">
- <summary>Strategietabelle</summary>
- <div class="inner">
-  <p class="tnote" id="tnote"></p>
-  <div class="legend"><span class="H"><i></i>Hit</span><span class="S"><i></i>Stand</span><span class="D"><i></i>Double</span><span class="P"><i></i>Split</span><span class="R" id="legR"><i></i>Aufgeben</span></div>
-  <div class="grid"><table id="tbl"></table></div>
+<section class="sheet" id="sh-rules" aria-labelledby="t-rules">
+ <div class="sh-head"><div><h2 id="t-rules">Tischregeln</h2><p class="sh-sub" id="rsum"></p></div><button type="button" class="sh-x" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+ <div class="sh-body">
+  <p class="rlock" id="rlock" hidden>Während einer Hand bleiben die Regeln gleich. Du kannst sie nach der Abrechnung ändern.</p>
+  <div id="rulesForm"></div>
  </div>
-</details>
-<details id="statBox">
- <summary>Statistik</summary>
- <div class="inner">
+</section>
+<section class="sheet" id="sh-stats" aria-labelledby="t-stats">
+ <div class="sh-head"><h2 id="t-stats">Statistik</h2><button type="button" class="sh-x" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+ <div class="sh-body">
   <div class="stats">
    <div class="st"><div class="v" id="sAcc2">–</div><div class="k">Trefferquote</div></div>
    <div class="st"><div class="v" id="sN">0</div><div class="k">Züge bewertet</div></div>
@@ -88,46 +144,29 @@
    <div class="st"><div class="v" id="sQt">–</div><div class="k">Ø Zeit im Quick Training</div></div>
    <div class="st"><div class="v" id="sMiss">0</div><div class="k">Offene Fehler</div></div>
   </div>
-  <button class="reset" id="reset">Statistik zurücksetzen</button>
-  <button class="reset" id="refill2">Konto auf 1.000 $ zurücksetzen</button>
+  <div class="chart" id="balChart"></div>
+  <button type="button" class="reset" id="reset">Statistik zurücksetzen</button>
+  <button type="button" class="reset" id="refill2">Konto auf 1.000 $ zurücksetzen</button>
  </div>
-</details>
-<details id="infoBox">
- <summary>Über die App · Datenschutz</summary>
- <div class="inner info">
+</section>
+<section class="sheet" id="sh-info" aria-labelledby="t-info">
+ <div class="sh-head"><h2 id="t-info">Über die App · Datenschutz</h2><button type="button" class="sh-x" aria-label="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+ <div class="sh-body info">
   <h3>Lern-Tool mit Spielgeld</h3>
   <p>Diese App ist ein privates, kostenloses Lernprojekt. Gespielt wird nur mit Spielgeld: Es gibt keine Echtgeld-Einsätze, keine Auszahlungen und keine Gewinne. Die Basic Strategy senkt den Hausvorteil des Casinos, beseitigt ihn aber in der Regel nicht – sie ist keine Gewinngarantie.</p>
   <h3>Datenschutz</h3>
-  <p>Keine Anmeldung, keine Cookies, kein Tracking, keine Werbung. Konto, Statistik, Tischregeln und der gewählte Modus werden nur lokal in deinem Browser gespeichert (localStorage) und nicht an einen Server übertragen. Du kannst sie unter „Statistik“ zurücksetzen oder komplett löschen, indem du die Website-Daten im Browser löschst.</p>
+  <p>Keine Anmeldung, keine Cookies, kein Tracking, keine Werbung. Konto, Statistik, Tischregeln und Einstellungen werden nur lokal in deinem Browser gespeichert (localStorage) und nicht an einen Server übertragen. Du kannst sie unter „Statistik“ zurücksetzen oder komplett löschen, indem du die Website-Daten im Browser löschst.</p>
   <p>Die App wird über GitHub Pages bereitgestellt (GitHub, Inc., USA). Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie deine IP-Adresse, um die Seite auszuliefern. Details: <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">Datenschutzerklärung von GitHub</a>.</p>
-  <p>Die Schriftart Rubik (SIL Open Font License) liegt direkt bei der App – es werden keine Daten an Google oder andere Dienste gesendet.</p>
+  <p>Die Schriftart Rubik (SIL Open Font License) liegt direkt bei der App – es werden keine Daten an Google oder andere Dienste gesendet. Die Sounds werden im Browser erzeugt.</p>
  </div>
-</details>
-</div>
+</section>
+<div class="scrim" id="scrim" hidden></div>
 
-<div class="dock no-count">
- <div class="in">
-  <div class="betbar" id="betbar">
-   <div class="betrow">
-    <button type="button" class="bq" id="betUndo" aria-label="Letzte Änderung zurücknehmen" title="Rückgängig"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="chips" id="chips"><button type="button" class="chip c5" data-add="5" aria-label="5 $ dazu">5</button><button type="button" class="chip c25" data-add="25" aria-label="25 $ dazu">25</button><button type="button" class="chip c100" data-add="100" aria-label="100 $ dazu">100</button><button type="button" class="chip c500" data-add="500" aria-label="500 $ dazu">500</button></div>
-    <button type="button" class="bq" id="betClr" aria-label="Einsatz löschen" title="Löschen"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
-   </div>
-   <div class="dealrow">
-    <button type="button" class="bq w" id="betHalf" aria-label="Einsatz halbieren">½</button>
-    <button type="button" class="deal" id="dealBtn"><span id="dealTxt">Austeilen</span><small id="dealSub"></small></button>
-    <button type="button" class="bq w" id="betDbl" aria-label="Einsatz verdoppeln">2×</button>
-   </div>
-   <button type="button" class="refill" id="refill" hidden>Konto neu aufladen: 1.000 $</button>
-  </div>
-  <button type="button" class="next" id="nextBtn" hidden>Weiter<small>Leertaste</small></button>
-  <div class="acts" id="acts" hidden>
-   <button class="H" data-a="H"></button>
-   <button class="S" data-a="S"></button>
-   <button class="D" data-a="D"></button>
-   <button class="P" data-a="P"></button>
-   <button class="R" data-a="R" hidden></button>
-  </div>
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introT" hidden>
+ <div class="ibox">
+  <div id="introBody"></div>
+  <div class="idots" id="introDots" aria-hidden="true"></div>
+  <div class="ibtns"><button type="button" class="reset" id="introSkip">Überspringen</button><button type="button" class="deal" id="introNext">Weiter</button></div>
  </div>
 </div>
 
