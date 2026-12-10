@@ -6,13 +6,13 @@ function why(h,X,r){
  const dealerS=weak
   ?`Der Dealer zeigt eine ${dl} – eine schwache Karte. Er muss ziehen, bis er mindestens 17 hat, und überkauft sich dabei in rund ${db} der Fälle.`
   :`Der Dealer zeigt eine ${dl} – eine starke Karte. Er überkauft sich nur in rund ${db} der Fälle und landet meist auf 17 bis 21.`;
- const tip=`Merksatz bei deinen Regeln – ${handName(h)}: ${rowRule(h)}.`;
+ const tip=`${handName(h)}: ${rowRule(h)}.`;
  const[t0,s0]=startState(h);
- const noDbl=!canD(t0,s0,false);
+ const noDbl=h.sit||!canD(t0,s0,false); /* h.sit: Hand mit mehr als zwei Karten */
  let ex='';
  if(a==='R'){
   const alt=Object.keys(r).filter(k=>k!=='R').reduce((x,y)=>r[y].ev>r[x].ev?y:x);
-  ex=`Diese Hand ist gegen die ${dl} so schlecht, dass selbst die beste andere Option (${N[alt]}) im Schnitt ${eur1(r[alt].ev).replace('−','')} pro 100 $ kostet. Beim Aufgeben bekommst du sofort die Hälfte deines Einsatzes zurück und verlierst genau 50 $ – das ist hier das kleinere Übel.`;
+  ex=`Diese Hand ist gegen die ${dl} so schlecht, dass selbst die beste andere Option (${N[alt]}) im Schnitt ${evMoney(r[alt].ev).replace('−','')} pro 100 $ kostet. Beim Aufgeben bekommst du sofort die Hälfte deines Einsatzes zurück und verlierst genau 50 $ – das ist hier das kleinere Übel.`;
   return{ex,tip};
  }
  if(h.t==='pair'){
@@ -36,6 +36,7 @@ function why(h,X,r){
   const base=`„Soft“ heißt: Das Ass zählt als 11, kann aber jederzeit zu 1 werden. Mit Soft ${s} kannst du durch eine weitere Karte also nicht überkaufen.`;
   if(a==='S'&&h.x>=8)ex=`Soft ${s} ist eine starke Hand – ${s} schlägt alle Dealer-Ergebnisse von 17 bis ${s-1}. Ziehen würde dich meistens nur verschlechtern.`;
   else if(a==='D')ex=`${base} ${dealerS} Darum ziehst du nicht nur, sondern verdoppelst: Du bekommst genau eine Karte bei doppeltem Einsatz und nutzt die Schwäche des Dealers aus.`;
+  else if(h.sit&&a==='H')ex=`${base} Soft ${s} ist ${h.x===7?'gegen die '+dl+' zu schwach – der Dealer kommt oft auf 19 oder 20':'zu schwach, um damit stehen zu bleiben'}. Verdoppeln geht mit mehr als zwei Karten nicht mehr, also ziehst du – risikolos, weil du nicht überkaufen kannst.`;
   else if(a==='S')ex=`Soft 18 ist gegen die ${dl} im Vorteil – der Dealer landet oft auf 17 oder 18. ${noDbl?'':'Verdoppeln bringt hier nicht genug zusätzlich, '}also einfach stehen.`;
   else ex=`${base} Soft ${s} ist ${h.x===7?'gegen die '+dl+' zu schwach – der Dealer kommt oft auf 19 oder 20':'zu schwach, um damit stehen zu bleiben – sie gewinnt nur, wenn der Dealer überkauft'}. ${noDbl&&weak?'Verdoppeln wäre gegen die schwache '+dl+' interessant, ist bei deinen Regeln mit Soft-Händen aber nicht erlaubt.':weak?'Die '+dl+' ist aber nicht schwach genug, um zu verdoppeln.':''} Ziehen ist risikolos.`;
   return{ex,tip};
@@ -62,7 +63,7 @@ function evHTML(h,pick,r,X){
  const rows=['H','S','D','P','R'].filter(k=>r[k]).map(k=>{const o=r[k];
   return`<div class="opt${k===best?' best':''}${k===pick?' pick':''}"><div class="n">${N[k]}${sub[k]?'<small>'+sub[k]+'</small>':''}</div>
   <div class="bar" aria-hidden="true"><i class="bw" style="width:${o.w*100}%"></i><i class="bp" style="width:${o.p*100}%"></i><i class="bl" style="width:${o.l*100}%"></i></div>
-  <div class="evv ${o.ev>=0?'pos':'neg'}">${eur1(o.ev)}</div>
+  <div class="evv ${o.ev>=0?'pos':'neg'}">${evMoney(o.ev)}</div>
   <div class="pct">${k==='R'?'<span>Fester Verlust: halber Einsatz</span>':`<span>Gewinn ${pc(o.w)}</span><span>Push ${pc(o.p)}</span><span>Verlust ${pc(o.l)}</span>`}</div></div>`}).join('');
  const gap=v=>Math.abs(v*100).toFixed(1).replace('.',',')+' $';
  let cost='';

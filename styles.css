@@ -2,7 +2,7 @@
    IDEA: der bedruckte Filz eines Blackjack-Tischs: Bogen mit Dealer-Regel, Setzkreis, echte Karten mit verdeckter Hole Card
    PICTURE: Filz mit Textur, Dealer-Karte + verdeckte Karte, Bogen-Schrift, deine Karten im Setzkreis
    COLOUR and TYPE: tiefes Filzgrün, Messing-Linien, Kartenweiß, Aktionsfarben; Rubik
-   LAYOUT: eine Spalte bis 600px, Tisch oben, Auswertung als helle Karte, Aktionsleiste am Daumen */
+   LAYOUT: eine Spalte bis 600px, Modus-Menü oben links, Tisch oben, Auswertung als dunkles Panel, Leiste am Daumen */
 :root{color-scheme:dark;--felt:#13784c;--felt2:#073a24;--ink:#f3f8f4;--mut:#b5d6c3;--brass:#e3c06f;--red:#d22e40;--panel:rgba(2,22,13,.38);--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--felt2)}
@@ -14,12 +14,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #ffd34d;outline-off
 [hidden]{display:none!important}
 .H{--c:#2f7fe0;--c2:#1f5fb0}.S{--c:#d6304a;--c2:#a01f33}.D{--c:#f0b429;--c2:#c98a0b}.P{--c:#8657d9;--c2:#5f37a8}.R{--c:#6b7a82;--c2:#4c585e}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.brand{display:flex;align-items:center;gap:10px}
-.brand svg{flex:none}
-.brand h1{font-size:19px;margin:0;line-height:1.1;font-weight:700}
-.brand small{display:block;font-size:13px;color:var(--mut);font-weight:400}
-.pills{display:flex;gap:6px}
+.top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .pill{display:flex;flex-direction:column;align-items:center;min-width:58px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 10px;line-height:1.15}
 .pill b{font-size:17px}
 .pill span{font-size:13px;color:var(--mut)}
@@ -72,7 +67,6 @@ button:focus-visible,summary:focus-visible{outline:3px solid #ffd34d;outline-off
 .placard span{font-size:12px;color:var(--mut);letter-spacing:.02em}
 .placard b{font-size:17px;color:var(--lv)}
 .fb{margin-top:12px;border-radius:18px;background:var(--panel);border:1px solid var(--line);color:var(--ink);overflow:hidden;scroll-margin-top:10px;animation:rise .35s cubic-bezier(.2,.8,.3,1)}
-.fb[hidden]{display:none}
 @keyframes rise{from{transform:translateY(18px);opacity:0}}
 .fbh{display:flex;align-items:center;gap:12px;padding:12px 16px;color:#fff;border-bottom:1px solid var(--line)}
 .fb.ok .fbh{background:rgba(34,168,98,.28)}
@@ -153,14 +147,9 @@ td.hl{outline:3px solid #fff;outline-offset:-1px;position:relative;z-index:1;box
 .acts button.D{color:#2a1c00}
 .acts .ico{width:20px;height:20px;margin-bottom:2px}
 .acts .bn{font-weight:700;font-size:16px}
-.acts .be{font-weight:800;font-size:16px;white-space:nowrap}
-.acts .bs{font-size:13px;opacity:.92;white-space:nowrap}
-.acts.done .ico{display:none}
 .acts button.off{opacity:.28!important;box-shadow:none}
 .acts button.R{grid-column:1/-1;min-height:46px;flex-direction:row;gap:10px}
-.acts button[hidden]{display:none}
 .acts.done button{box-shadow:none}
-.acts.done button:not(.best):not(.pick){opacity:.7}
 .acts button.best{box-shadow:0 0 0 2px #fff,0 0 0 5px #22a862}
 .acts button.pick:not(.best){box-shadow:0 0 0 2px #fff,0 0 0 5px #d6304a}
 .acts button.best::after{content:'✓';position:absolute;top:-9px;right:-6px;width:24px;height:24px;border-radius:50%;background:#22a862;color:#fff;font-size:14px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
@@ -170,14 +159,8 @@ td.hl{outline:3px solid #fff;outline-offset:-1px;position:relative;z-index:1;box
  background:radial-gradient(circle,var(--cc) 0 52%,#fff 53% 57%,var(--cc) 58%);box-shadow:0 3px 0 rgba(0,0,0,.35),inset 0 0 0 4px rgba(255,255,255,.0)}
 .chip::before{content:'';position:absolute;inset:3px;border-radius:50%;border:4px dashed rgba(255,255,255,.85)}
 .chip.c5{--cc:#c8323f}.chip.c25{--cc:#1f8a4c}.chip.c100{--cc:#22262a}.chip.c500{--cc:#6a3fb8}
-.chip.mini{width:26px;height:26px;font-size:0;box-shadow:0 2px 0 rgba(0,0,0,.35)}
-.chip.mini::before{inset:2px;border-width:2.5px}
 .betchip{font-size:13px;pointer-events:none}
 @keyframes flash{0%{opacity:0;transform:translateY(6px)}12%,70%{opacity:1;transform:none}100%{opacity:0}}
-.chips .chip{width:54px;height:54px;font-size:15px}
-.chips .chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
-.chips .chip[aria-disabled=true]{opacity:.35}
-.refill{width:100%;min-height:44px;margin-top:8px;border-radius:12px;border:0;background:var(--brass);color:#2a1c00;font-weight:700}
 
 /* ---- Kontostand oben rechts ---- */
 .pill.konto{position:relative;min-width:84px;flex:none}
@@ -196,13 +179,11 @@ td.hl{outline:3px solid #fff;outline-offset:-1px;position:relative;z-index:1;box
 .rl.more{border-style:dashed;color:var(--brass);cursor:pointer;font:inherit;font-size:14px;min-height:32px}
 /* ---- Einsatz setzen (vor dem Austeilen) ---- */
 .betbar{display:grid;gap:10px}
-.betbar[hidden]{display:none}
 .betrow{display:flex;align-items:center;gap:8px}
-.chips{flex:1;display:flex;justify-content:space-between;gap:6px}
-.chips .chip{width:54px;height:54px;font-size:15px}
+.chips{flex:1;display:flex;justify-content:space-between;gap:4px}
+.chips .chip{width:50px;height:50px;font-size:15px}
 .chips .chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
 .chips .chip[aria-disabled=true]{opacity:.35}
-.clr{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--mut);display:grid;place-items:center}
 .deal{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:58px;border:0;border-radius:16px;background:var(--ink);color:var(--felt2);font-weight:700;font-size:18px;line-height:1.15;box-shadow:0 4px 0 rgba(0,0,0,.35)}
 .deal small{font-size:13px;font-weight:500;opacity:.8}
 .deal:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
@@ -219,3 +200,50 @@ td.hl{outline:3px solid #fff;outline-offset:-1px;position:relative;z-index:1;box
 .dlist p.ok b{color:#6ee6a2}.dlist p.no b{color:#ff8f99}
 .dlist small{color:var(--mut);font-size:13px}
 .hand.idle .betchip{left:50%;top:auto;bottom:-14px;transform:translateX(-50%)}
+/* ---- Modus-Menü oben links ---- */
+body:not([data-app=game]) .g-only,body:not([data-app=quick]) .q-only,body:not([data-app=count]) .c-only,body[data-app=count] .no-count{display:none!important}
+.menubtn{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 12px 4px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);text-align:left}
+.menubtn .burger{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--felt2)}
+.menubtn .mt b{display:block;font-size:18px;line-height:1.1}
+.menubtn .mt small{display:block;font-size:12px;color:var(--mut)}
+.menubtn .chev{color:var(--mut);transition:transform .2s}
+.menubtn[aria-expanded=true] .chev{transform:rotate(180deg)}
+.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;width:min(340px,calc(100vw - 28px));padding:6px;border-radius:18px;background:#0a3321;border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.5);animation:rise .2s cubic-bezier(.2,.8,.3,1)}
+.menu button{display:flex;gap:12px;align-items:flex-start;width:100%;padding:10px;border:0;border-radius:12px;background:transparent;text-align:left;line-height:1.3}
+.menu button:hover{background:rgba(255,255,255,.06)}
+.menu button[aria-checked=true]{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px var(--brass)}
+.menu b{display:block;font-size:16px}
+.menu small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.menu em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#2a1c00;background:var(--brass);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.mi{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.08)}
+.mi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mi.g{color:#6ee6a2}.mi.q{color:#ffd34d}.mi.c{color:#9fc3ff}
+/* ---- Quick Training ---- */
+.modes .cnt{display:inline-block;min-width:0;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--red);color:#fff;font-size:12px;font-weight:700;line-height:18px}
+.modes .cnt:empty{display:none}
+.qhud{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 0 6px;padding:6px 6px 6px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:var(--mut)}
+.qhud b{color:var(--ink)}
+.qhud button{margin-left:auto;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--mut)}
+.next{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:50px;margin-bottom:8px;border:0;border-radius:14px;background:var(--ink);color:var(--felt2);font-weight:700;font-size:18px;line-height:1.1;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.next small{font-size:12px;font-weight:500;opacity:.7}
+.acts.done button:not(.best):not(.pick){opacity:.35}
+/* ---- Card Counting (Platzhalter) ---- */
+.soon{margin-top:24px;padding:28px 20px;border-radius:18px;background:var(--panel);border:1px dashed rgba(227,192,111,.5);text-align:center;color:var(--mut)}
+.soon svg{color:var(--brass)}
+.soon h2{margin:8px 0 6px;color:var(--ink);font-size:22px}
+.soon p{margin:0 auto;max-width:380px}
+/* ---- Einsatz: Schnellknöpfe ---- */
+.bq{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;font-size:17px}
+.bq.w{width:56px;height:58px;border-radius:16px;background:var(--panel)}
+.bq:disabled{opacity:.3;cursor:default}
+.dealrow{display:flex;gap:8px;align-items:stretch}
+.dealrow .deal{flex:1}
+.chip.bump{animation:bump .25s cubic-bezier(.2,.8,.3,1)}
+@keyframes bump{50%{transform:translateX(-50%) scale(1.15)}}
+/* ---- Split mit bis zu 4 Händen ---- */
+.hand.split[data-hn="3"]{--cw:clamp(46px,13vw,66px);gap:8px}
+.hand.split[data-hn="4"]{--cw:clamp(38px,10.5vw,56px);gap:5px}
+.hand.split[data-hn="3"] .sub>.card+.card,.hand.split[data-hn="4"] .sub>.card+.card{margin-left:calc(var(--cw)*-.5)}
+.hand.split[data-hn="3"] .cx,.hand.split[data-hn="4"] .cx{font-size:13px;top:3px;left:4px}
+.hand.split[data-hn="3"] .pip,.hand.split[data-hn="4"] .pip{font-size:22px}
+.hand.split[data-hn="4"] .sub{padding:3px}

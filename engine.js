@@ -2,13 +2,12 @@
 const UP=[2,3,4,5,6,7,8,9,10,11];
 const CARDS=UP;
 const N={H:'Hit',S:'Stand',D:'Double',P:'Split',R:'Aufgeben'};
-const BN=N;
 const lbl=v=>v===11?'A':String(v);
 const pc=v=>Math.round(v*100)+'\u00a0%';
-const eur1=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1).replace('.',',')+' $';
+const evMoney=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1).replace('.',',')+' $';
 
 /* ---- Tischregeln ---- */
-const DEF={bj:1.5,decks:6,h17:false,dbl:'any',das:true,sur:false,peek:'all',obo:false};
+const DEF={bj:1.5,decks:6,h17:false,dbl:'any',das:true,rsp:4,rsa:false,hsa:false,sur:false,peek:'all',obo:false};
 let R=Object.assign({},DEF);
 try{const s=JSON.parse(localStorage.getItem('bjrules'));if(s)R=Object.assign(R,s)}catch(e){}
 if(R.peek===true)R.peek='all';else if(R.peek===false)R.peek='none'; /* alte gespeicherte Regeln */
@@ -18,6 +17,9 @@ const RULES=[
  {k:'h17',t:'Dealer bei Soft 17',o:[[false,'Bleibt stehen (S17)'],[true,'Zieht (H17)']]},
  {k:'dbl',t:'Verdoppeln erlaubt',o:[['any','Mit allen 2 Karten'],['9-11','Nur 9–11'],['10-11','Nur 10–11']]},
  {k:'das',t:'Verdoppeln nach Split',o:[[true,'Erlaubt'],[false,'Nicht erlaubt']]},
+ {k:'rsp',t:'Erneut splitten (Resplit)',o:[[2,'Nicht erlaubt'],[3,'Bis 3 Hände'],[4,'Bis 4 Hände']]},
+ {k:'rsa',t:'Asse erneut splitten',o:[[false,'Nicht erlaubt'],[true,'Erlaubt']],show:()=>R.rsp>2},
+ {k:'hsa',t:'Nach Split-Assen',o:[[false,'Nur eine Karte'],[true,'Weiter ziehen']]},
  {k:'sur',t:'Aufgeben (Late Surrender)',o:[[false,'Nicht erlaubt'],[true,'Erlaubt']]},
  {k:'peek',t:'Dealer prüft auf Blackjack (Peek)',o:[['all','Bei Ass und Zehn (USA)'],['ace','Nur bei Ass'],['none','Nie (Europa)']]},
  {k:'obo',t:'Dealer-Blackjack ohne Peek: du verlierst',o:[[false,'Alle Einsätze'],[true,'Nur den Grundeinsatz (OBO)']],show:()=>R.peek!=='all'}
@@ -28,13 +30,13 @@ const peeks=up=>up===11?R.peek!=='none':up===10?R.peek==='all':true;
 const PAY={1.5:'3 zu 2',1.2:'6 zu 5',1:'1 zu 1'};
 function rulesSum(){
  const pk={all:'Peek',ace:'Peek nur bei Ass',none:'kein Peek'}[R.peek]+(R.peek!=='all'&&R.obo?' (OBO)':'');
- return`BJ ${PAY[R.bj].replace(' zu ',':')} · ${R.decks} ${R.decks===1?'Deck':'Decks'} · ${R.h17?'H17':'S17'} · ${R.dbl==='any'?'Double alle':R.dbl==='9-11'?'Double 9–11':'Double 10–11'} · ${R.das?'DAS':'kein DAS'} · ${R.sur?'Surrender':'kein Surrender'} · ${pk}`;
+ return`BJ ${PAY[R.bj].replace(' zu ',':')} · ${R.decks} ${R.decks===1?'Deck':'Decks'} · ${R.h17?'H17':'S17'} · ${R.dbl==='any'?'Double alle':R.dbl==='9-11'?'Double 9–11':'Double 10–11'} · ${R.das?'DAS':'kein DAS'} · ${R.rsp>2?'Resplit '+R.rsp+(R.rsa?' inkl. Asse':''):'kein Resplit'}${R.hsa?' · Ziehen nach Split-Assen':''} · ${R.sur?'Surrender':'kein Surrender'} · ${pk}`;
 }
 
 /* ---- Rechenmodell ----
    Schuh mit R.decks Decks, die sichtbaren Karten (deine 2 + Dealer-Karte) sind entfernt.
    Dealer zieht nach den Regeln (S17/H17). Gerechnet wird für den Fall "Dealer hat keinen Blackjack";
-   ohne Peek wird das Blackjack-Risiko danach eingerechnet. Split: ohne erneutes Splitten. */
+   ohne Peek wird das Blackjack-Risiko danach eingerechnet. Split: erneutes Splitten bis R.rsp Hände. */
 function add(t,s,c){t+=c;if(c===11)s++;while(t>21&&s){t-=10;s--}return[t,s]}
 function makeCtx(visible,up){
  const cnt={};for(const c of CARDS)cnt[c]=(c===10?16:4)*R.decks;
@@ -84,12 +86,26 @@ function dblO(t,s,X){
  const r=mix(CARDS.map(c=>{const[a]=add(t,s,c);return[X.CP(c),standO(a,X.D)]}));
  r.ev*=2;return r;
 }
-function splitO(p,X,m){
- const hand=mix(CARDS.map(c=>{const[a,b]=add(p,p===11?1:0,c);
-  if(p===11)return[X.CP(c),standO(a,X.D)];
+/* Split eines Paars p. maxH = wie viele Hände aus diesem Paar höchstens entstehen dürfen (Resplit).
+   Jede Hand bekommt eine Karte; ist es wieder p und noch Platz, wird erneut gesplittet (Näherung: immer).
+   Ergebnis: w/p/l pro Hand, ev für alle entstehenden Hände zusammen. */
+const maxHands=p=>p===11&&!R.rsa?2:R.rsp;
+function splitO(p,X,m,maxH){
+ if(maxH===undefined)maxH=maxHands(p);
+ const ace=p===11,one=ace&&!R.hsa,q=X.CP(p);
+ const handWith=c=>{const[a,b]=add(p,ace?1:0,c);if(one)return standO(a,X.D);
   const opts=[standO(a,X.D),hitO(a,b,X,m)];if(canD(a,b,true))opts.push(dblO(a,b,X));
-  return[X.CP(c),opts.reduce((x,y)=>y.ev>x.ev?y:x)]}));
- return{w:hand.w,p:hand.p,l:hand.l,ev:hand.ev*2};
+  return opts.reduce((x,y)=>y.ev>x.ev?y:x)};
+ const others=CARDS.filter(c=>c!==p),qo=1-q;
+ const np=qo>0?mix(others.map(c=>[X.CP(c)/qo,handWith(c)])):O(0,0,0,0),pp=handWith(p);
+ /* erwartete Anzahl Hände ohne (A) bzw. mit nicht mehr splitbarem Paar (B); k offene Hände, h Hände gesamt */
+ const memo={};
+ const cnt=(k,h)=>{if(!k)return[0,0];const id=k+'/'+h;if(memo[id])return memo[id];
+  const r1=cnt(k-1,h);let A=qo*(1+r1[0]),B=qo*r1[1];
+  if(h<maxH){const r2=cnt(k+1,h+1);A+=q*r2[0];B+=q*r2[1]}else{A+=q*r1[0];B+=q*(1+r1[1])}
+  return memo[id]=[A,B]};
+ const[A,B]=cnt(2,2),n=A+B;
+ return{w:(A*np.w+B*pp.w)/n,p:(A*np.p+B*pp.p)/n,l:(A*np.l+B*pp.l)/n,ev:A*np.ev+B*pp.ev};
 }
 function startState(h){
  if(h.t==='hard')return[h.tot,0];if(h.t==='soft')return[11+h.x,1];
@@ -109,12 +125,6 @@ function evaluate(h){
  return{r,X};
 }
 const bestOf=r=>Object.keys(r).reduce((a,b)=>r[b].ev>r[a].ev?b:a);
-function avail(h,k){
- if(k==='P')return h.t==='pair';
- if(k==='R')return R.sur;
- if(k==='D'){const[t,s]=startState(h);return canD(t,s,false)}
- return true;
-}
 
 /* ---- Strategietabelle aus den Regeln berechnen ---- */
 const cls=h=>h.t+':'+(h.t==='hard'?h.tot:h.t==='soft'?h.x:h.p);
@@ -190,16 +200,19 @@ function startHand(c1,c2,up){
  if(c1===11||c2===11){const x=c1===11?c2:c1;return x===10?{t:'bj',c:[11,10],d:up}:{t:'soft',x,c:[11,x],d:up}}
  return{t:'hard',tot:c1+c2,c:[c1,c2],d:up};
 }
-/* Optionen für einen Folgezug (nach Hit oder Split): Stand, Hit und – wenn erlaubt – Double.
+/* Optionen für einen Folgezug (nach Hit oder Split): Stand, Hit und – wenn erlaubt – Double und erneuter Split.
+   o = {dbl, hit (Standard true), split: wie viele Hände aus diesem Paar noch entstehen dürfen (0 = kein Split)}.
    Gerechnet mit einem Schuh, aus dem nur die Dealer-Karte fehlt (total-dependent wie Strategietabellen),
    ohne Peek inkl. Dealer-Blackjack-Risiko. */
-function optionsAfter(vals,up,dbl){
+function optionsAfter(vals,up,o={}){
  const X=makeCtx([up],up),m={},[t,s]=handVal(vals);
- const r={S:standO(t,X.D),H:hitO(t,s,X,m)};
- if(dbl)r.D=dblO(t,s,X);
+ const r={S:standO(t,X.D)};
+ if(o.hit!==false)r.H=hitO(t,s,X,m);
+ if(o.dbl)r.D=dblO(t,s,X);
+ if(o.split>=2&&vals.length===2&&vals[0]===vals[1])r.P=splitO(vals[0],X,m,o.split);
  if(!peeks(up)&&X.pBJ>0){
-  const pb=X.pBJ,stake={H:1,S:1,D:R.obo?1:2};
-  for(const k in r){const o=r[k];r[k]={w:o.w*(1-pb),p:o.p*(1-pb),l:o.l*(1-pb)+pb,ev:o.ev*(1-pb)-stake[k]*pb}}
+  const pb=X.pBJ,stake={H:1,S:1,D:R.obo?1:2,P:R.obo?1:2};
+  for(const k in r){const v=r[k];r[k]={w:v.w*(1-pb),p:v.p*(1-pb),l:v.l*(1-pb)+pb,ev:v.ev*(1-pb)-stake[k]*pb}}
  }
  return r;
 }
