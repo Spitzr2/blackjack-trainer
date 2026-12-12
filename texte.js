@@ -52,7 +52,7 @@ function why(h,X,r){
  if(t>=17)ex=`Mit ${t} würdest du beim Ziehen in rund ${bp} der Fälle überkaufen. Das Risiko ist viel zu hoch – stehen und hoffen, dass der Dealer schlechter abschneidet.`;
  else if(t<=11){
   const ten=t===11?'21':t===10?'20':t===9?'19':String(t+10);
-  if(a==='D'&&R.fb&&!noDbl&&t>=9)ex=`Harte ${t} verdoppelst du bei Free Bet gratis: Gewinnst du, bekommst du den doppelten Gewinn – verlierst du, kostet es nur deinen Grundeinsatz. Mit ${t} kannst du nicht überkaufen, und fast ein Drittel aller Karten macht daraus ${ten}. Darum verdoppelst du gegen jede Dealer-Karte.`;
+  if(a==='D'&&freeDbl(t,0))ex=`Harte ${t} verdoppelst du bei Free Bet gratis: Gewinnst du, bekommst du den doppelten Gewinn – verlierst du, kostet es nur deinen Grundeinsatz. Mit ${t} kannst du nicht überkaufen, und fast ein Drittel aller Karten macht daraus ${ten}. Darum verdoppelst du gegen jede Dealer-Karte.`;
   else if(a==='D')ex=`Mit ${t} kannst du nicht überkaufen, und fast ein Drittel aller Karten (alle Zehner und Bilder) macht daraus ${ten}. ${dealerS} Du bist hier Favorit, also legst du nach: doppelter Einsatz, eine Karte.`;
   else if(t<=8&&!(noDbl===false&&r.D&&r.D.ev>r.H.ev-0.03))ex=`Mit ${t} kannst du durch eine Karte nicht überkaufen. Stehen wäre fatal: Du gewinnst dann nur, wenn der Dealer überkauft. Jede weitere Karte kann dich nur verbessern.`;
   else if(noDbl&&t>=9)ex=`Mit ${t} ziehst du auf jeden Fall. Verdoppeln wäre ${weak?'gegen die schwache '+dl+' gut':'eine Überlegung'}, ist bei deinen Tischregeln mit ${t} aber nicht erlaubt.`;
