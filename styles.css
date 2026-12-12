@@ -47,7 +47,7 @@ kbd{display:none;font:600 11px Rubik,sans-serif;padding:0 5px;border-radius:4px;
 .menu em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#2a1c00;background:var(--brass);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
 .mi{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.08)}
 .mi svg,.mgrid svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.mi.g{color:#6ee6a2}.mi.q{color:#ffd34d}.mi.c{color:#9fc3ff}
+.mi.g{color:#6ee6a2}.mi.f{color:#f4c75a}.mi.q{color:#ffd34d}.mi.c{color:#9fc3ff}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 0 4px}
 .mgrid button{display:flex;align-items:center;gap:9px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.05);text-align:left;font-size:14px;line-height:1.2}
 .mgrid svg{flex:none;color:var(--mut)}
@@ -156,7 +156,7 @@ body[data-app=quick] .board{padding-top:6px}
 .chip{--cc:#c8323f;position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:0;padding:0;color:#fff;font-weight:800;font-size:14px;
  background:radial-gradient(circle,var(--cc) 0 52%,#fff 53% 57%,var(--cc) 58%);box-shadow:0 3px 0 rgba(0,0,0,.35)}
 .chip::before{content:'';position:absolute;inset:3px;border-radius:50%;border:4px dashed rgba(255,255,255,.85)}
-.chip.c1{--cc:#8c9a92}.chip.c5{--cc:#c8323f}.chip.c25{--cc:#1f8a4c}.chip.c100{--cc:#22262a}.chip.c500{--cc:#6a3fb8}
+.chip.c1{--cc:#8c9a92}.chip.cf{--cc:#d9a83a}.chip.c5{--cc:#c8323f}.chip.c25{--cc:#1f8a4c}.chip.c100{--cc:#22262a}.chip.c500{--cc:#6a3fb8}
 .stacks{position:absolute;top:50%;right:calc(50% + var(--cw)*var(--h) + 12px);z-index:2;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:6px;transform:translateY(-50%)}
 .stack{position:relative;width:40px;height:calc(40px + var(--n,1)*4px - 4px);margin-bottom:18px}
 .stack .chip{position:absolute;left:0;bottom:calc(var(--i)*4px);width:40px;height:40px;font-size:0;box-shadow:0 2px 0 rgba(0,0,0,.4)}
@@ -349,9 +349,9 @@ body[data-app=quick] .board{padding-top:6px}
 .legend .mxl i{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #d6304a}
 table{border-collapse:separate;border-spacing:2px;font-size:12px;width:100%;table-layout:fixed}
 th{font-weight:500;color:var(--mut);padding:3px 0}
-thead th{position:sticky;top:-14px;z-index:2;background:var(--sheet)}
+thead th{position:sticky;top:-14px;z-index:2;background:var(--sheet);box-shadow:0 -16px 0 var(--sheet)}
 .sheet.side thead th{top:0}
-@media (min-width:1000px){.sheet.side thead th{background:#062a1a}}
+@media (min-width:1000px){.sheet.side thead th{background:#062a1a;box-shadow:none}}
 th:first-child{width:34px}
 td{position:relative;text-align:center;font-weight:700;color:#fff;border-radius:5px;padding:6px 0;background:var(--c)}
 td.D{color:#2a1c00}
@@ -402,3 +402,18 @@ td.mx::after{content:'';position:absolute;top:2px;right:2px;width:7px;height:7px
 .ibtns{display:flex;gap:10px;align-items:stretch}
 .ibtns .reset{margin:0;flex:none}
 .ibtns .deal{min-height:48px}
+
+/* ---- Free Bet: Variante wählen, Gratis-Chips, Tabellen-Markierung ---- */
+.qvar,.tvar{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:12px;background:rgba(0,0,0,.22);margin:0 0 6px}
+.qvar button,.tvar button{min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-size:14px;font-weight:500}
+.qvar button[aria-pressed=true],.tvar button[aria-pressed=true]{background:var(--brass);color:#2a1c00;font-weight:700}
+.tvar{margin-bottom:10px}
+.stack.free .amt{background:rgba(60,40,0,.9);color:#ffe28a}
+td.df::before{content:'';position:absolute;top:0;left:0;border-style:solid;border-width:9px 9px 0 0;border-color:#fff transparent transparent transparent;border-top-left-radius:5px}
+.legend .dfl i{background:linear-gradient(135deg,#fff 50%,rgba(255,255,255,.15) 50%)}
+.fbfix{margin:0 0 6px;padding:10px 12px;border-radius:12px;background:rgba(227,192,111,.1);border:1px solid rgba(227,192,111,.35)}
+.fbfix h3{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brass)}
+.fbfix ul{margin:0;padding-left:18px;font-size:14px;color:var(--mut);display:grid;gap:4px}
+.fbfix b{color:var(--ink)}
+.acts .fr{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1;opacity:.9}
+.acts.done .fr{display:none}

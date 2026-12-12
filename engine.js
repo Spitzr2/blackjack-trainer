@@ -7,10 +7,14 @@ const pc=v=>Math.round(v*100)+'\u00a0%';
 const evMoney=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1).replace('.',',')+' $';
 
 /* ---- Tischregeln ---- */
-const DEF={bj:1.5,decks:6,h17:false,dbl:'any',das:true,rsp:4,rsa:false,hsa:false,sur:false,peek:'all',obo:false};
+/* Zwei Varianten mit eigenen Regeln (gespeichert in 'bjrules' bzw. 'bjrulesfb'):
+   classic = klassisches Blackjack, free = Free Bet Blackjack (R.fb): Double auf harte 9–11 gratis (sonst für Geld),
+   Split gratis außer 10er (auch Resplit), Dealer-22 = Push für alle noch lebenden Hände, kein Surrender, Dealer prüft auf Blackjack.
+   R zeigt immer auf die Regeln der gerade aktiven Variante (RS[...]). */
+const DEF={bj:1.5,decks:6,h17:false,dbl:'any',das:true,rsp:4,rsa:false,hsa:false,sur:false,peek:'all',obo:false,fb:false};
+const DEF_FB=Object.assign({},DEF,{h17:true,rsa:true,fb:true});
+const FB_FIXED={dbl:'any',sur:false,peek:'all',obo:false,fb:true}; /* bei Free Bet fest */
 let R=Object.assign({},DEF);
-try{const s=JSON.parse(localStorage.getItem('bjrules'));if(s)R=Object.assign(R,s)}catch(e){}
-if(R.peek===true)R.peek='all';else if(R.peek===false)R.peek='none'; /* alte gespeicherte Regeln */
 const RULES=[
  {k:'bj',t:'Blackjack zahlt',o:[[1.5,'3 zu 2'],[1.2,'6 zu 5'],[1,'1 zu 1']]},
  {k:'decks',t:'Anzahl Decks',o:[[1,'1'],[2,'2'],[4,'4'],[6,'6'],[8,'8']]},
@@ -24,18 +28,30 @@ const RULES=[
  {k:'peek',t:'Dealer prüft auf Blackjack (Peek)',o:[['all','Bei Ass und Zehn (USA)'],['ace','Nur bei Ass'],['none','Nie (Europa)']]},
  {k:'obo',t:'Dealer-Blackjack ohne Peek: du verlierst',o:[[false,'Alle Einsätze'],[true,'Nur den Grundeinsatz (OBO)']],show:()=>R.peek!=='all'}
 ];
-for(const g of RULES)if(!g.o.some(o=>o[0]===R[g.k]))R[g.k]=DEF[g.k];
+function loadRules(key,def){
+ const r=Object.assign({},def);
+ try{const s=JSON.parse(localStorage.getItem(key));if(s)Object.assign(r,s)}catch(e){}
+ if(r.peek===true)r.peek='all';else if(r.peek===false)r.peek='none'; /* alte gespeicherte Regeln */
+ for(const g of RULES)if(!g.o.some(o=>o[0]===r[g.k]))r[g.k]=def[g.k];
+ if(def.fb)Object.assign(r,FB_FIXED);else r.fb=false;
+ return r;
+}
+const RS={classic:loadRules('bjrules',DEF),free:loadRules('bjrulesfb',DEF_FB)};
+R=RS.classic;
+/* Regel-Knopf bei der aktiven Variante sichtbar? (Free Bet: Double, Surrender und Peek sind fest) */
+const ruleVisible=g=>!(R.fb&&g.k in FB_FIXED)&&(!g.show||g.show());
 /* Hat der Dealer bei dieser offenen Karte schon auf Blackjack geprüft? */
 const peeks=up=>up===11?R.peek!=='none':up===10?R.peek==='all':true;
 const PAY={1.5:'3 zu 2',1.2:'6 zu 5',1:'1 zu 1'};
 function rulesSum(){
+ if(R.fb)return`Free Bet · BJ ${PAY[R.bj].replace(' zu ',':')} · ${R.decks} ${R.decks===1?'Deck':'Decks'} · ${R.h17?'H17':'S17'} · Gratis-Double 9–11 · Gratis-Split außer 10er · Dealer 22 = Push · ${R.das?'DAS':'kein DAS'} · ${R.rsp>2?'Resplit '+R.rsp+(R.rsa?' inkl. Asse':''):'kein Resplit'}${R.hsa?' · Ziehen nach Split-Assen':''}`;
  const pk={all:'Peek',ace:'Peek nur bei Ass',none:'kein Peek'}[R.peek]+(R.peek!=='all'&&R.obo?' (OBO)':'');
  return`BJ ${PAY[R.bj].replace(' zu ',':')} · ${R.decks} ${R.decks===1?'Deck':'Decks'} · ${R.h17?'H17':'S17'} · ${R.dbl==='any'?'Double alle':R.dbl==='9-11'?'Double 9–11':'Double 10–11'} · ${R.das?'DAS':'kein DAS'} · ${R.rsp>2?'Resplit '+R.rsp+(R.rsa?' inkl. Asse':''):'kein Resplit'}${R.hsa?' · Ziehen nach Split-Assen':''} · ${R.sur?'Surrender':'kein Surrender'} · ${pk}`;
 }
 
 /* ---- Rechenmodell ----
    Schuh mit R.decks Decks, die sichtbaren Karten (deine 2 + Dealer-Karte) sind entfernt.
-   Dealer zieht nach den Regeln (S17/H17). Gerechnet wird für den Fall "Dealer hat keinen Blackjack";
+   Dealer zieht nach den Regeln (S17/H17). D = Wahrscheinlichkeit für 17, 18, 19, 20, 21, überkauft, genau 22 (nur Free Bet: Push). Gerechnet wird für den Fall "Dealer hat keinen Blackjack";
    ohne Peek wird das Blackjack-Risiko danach eingerechnet. Split: erneutes Splitten bis R.rsp Hände. */
 function add(t,s,c){t+=c;if(c===11)s++;while(t>21&&s){t-=10;s--}return[t,s]}
 function makeCtx(visible,up){
@@ -45,25 +61,30 @@ function makeCtx(visible,up){
  const CP=c=>cnt[c]/tot;
  const memo={};
  function dFrom(t,s){
-  if(t>21)return[0,0,0,0,0,1];
-  if(t>=17&&!(R.h17&&t===17&&s>0)){const r=[0,0,0,0,0,0];r[t-17]=1;return r}
+  if(t>21)return R.fb&&t===22?[0,0,0,0,0,0,1]:[0,0,0,0,0,1,0];
+  if(t>=17&&!(R.h17&&t===17&&s>0)){const r=[0,0,0,0,0,0,0];r[t-17]=1;return r}
   const k=t+'/'+s;if(memo[k])return memo[k];
-  const r=[0,0,0,0,0,0];
-  for(const c of CARDS){const[a,b]=add(t,s,c);const x=dFrom(a,b);for(let i=0;i<6;i++)r[i]+=CP(c)*x[i]}
+  const r=[0,0,0,0,0,0,0];
+  for(const c of CARDS){const[a,b]=add(t,s,c);const x=dFrom(a,b);for(let i=0;i<7;i++)r[i]+=CP(c)*x[i]}
   return memo[k]=r;
  }
- const D=[0,0,0,0,0,0];let n=0;
+ const D=[0,0,0,0,0,0,0];let n=0;
  for(const h of CARDS){
   if((up===11&&h===10)||(up===10&&h===11))continue;
   const p=CP(h);n+=p;const[a,b]=add(up,up===11?1:0,h);const x=dFrom(a,b);
-  for(let i=0;i<6;i++)D[i]+=p*x[i];
+  for(let i=0;i<7;i++)D[i]+=p*x[i];
  }
- for(let i=0;i<6;i++)D[i]/=n;
+ for(let i=0;i<7;i++)D[i]/=n;
  const pBJ=up===11?CP(10):up===10?CP(11):0;
  return{CP,D,pBJ};
 }
-const O=(w,p,l,ev)=>({w,p,l,ev:ev===undefined?w-l:ev});
-function mix(list){const r=O(0,0,0,0);for(const[p,o]of list){r.w+=p*o.w;r.p+=p*o.p;r.l+=p*o.l;r.ev+=p*o.ev}return r}
+/* Ergebnis einer Option: Gewinn-/Push-/Verlust-Wahrscheinlichkeit, ev = Erwartungswert bei echtem Grundeinsatz,
+   evF = Erwartungswert, wenn der Grundeinsatz ein Gratis-Einsatz ist (Free Bet: gratis gesplittete Hand – verliert sie, kostet es nichts) */
+const O=(w,p,l,ev,evF)=>({w,p,l,ev:ev===undefined?w-l:ev,evF:evF===undefined?w:evF});
+function mix(list){const r=O(0,0,0,0,0);for(const[p,o]of list){r.w+=p*o.w;r.p+=p*o.p;r.l+=p*o.l;r.ev+=p*o.ev;r.evF+=p*o.evF}return r}
+/* Free Bet: gratis verdoppeln auf harte 9–11 (zwei Karten), gratis splitten außer 10er */
+const freeDbl=(t,s)=>R.fb&&s===0&&t>=9&&t<=11;
+const freeSplit=p=>R.fb&&p!==10;
 function canD(t,s,split){
  if(split&&!R.das)return false;
  if(R.dbl==='any')return true;
@@ -72,40 +93,49 @@ function canD(t,s,split){
 }
 function standO(T,D){
  if(T>21)return O(0,0,1);
- let w=D[5],p=0;
+ let w=D[5],p=D[6]; /* Dealer 22: Push (nur Free Bet) */
  for(let i=0;i<5;i++){const v=17+i;if(T>v)w+=D[i];else if(T===v)p+=D[i]}
  return O(w,p,1-w-p);
 }
-function hitO(t,s,X,m){
+/* f = true: Hand mit Gratis-Einsatz (Free Bet) – entschieden wird nach evF statt ev; eigenes Memo m verwenden */
+const val=(o,f)=>f?o.evF:o.ev;
+function hitO(t,s,X,m,f){
  const k=t+'/'+s;if(m[k])return m[k];
  const r=mix(CARDS.map(c=>{const[a,b]=add(t,s,c);if(a>21)return[X.CP(c),O(0,0,1)];
-  const st=standO(a,X.D),hi=a>=21?st:hitO(a,b,X,m);return[X.CP(c),hi.ev>st.ev?hi:st]}));
+  const st=standO(a,X.D),hi=a>=21?st:hitO(a,b,X,m,f);return[X.CP(c),val(hi,f)>val(st,f)?hi:st]}));
  return m[k]=r;
 }
 function dblO(t,s,X){
  const r=mix(CARDS.map(c=>{const[a]=add(t,s,c);return[X.CP(c),standO(a,X.D)]}));
- r.ev*=2;return r;
+ /* gratis: Gewinn zählt doppelt, Verlust kostet nur den Grundeinsatz; bezahlt: alles doppelt */
+ if(freeDbl(t,s)){r.ev=2*r.w-r.l;r.evF=2*r.w}else{r.ev=2*(r.w-r.l);r.evF=2*r.w-r.l}
+ return r;
 }
 /* Split eines Paars p. maxH = wie viele Hände aus diesem Paar höchstens entstehen dürfen (Resplit).
    Jede Hand bekommt eine Karte; ist es wieder p und noch Platz, wird erneut gesplittet (Näherung: immer).
-   Ergebnis: w/p/l pro Hand, ev für alle entstehenden Hände zusammen. */
+   Ergebnis: w/p/l pro Hand, ev für alle entstehenden Hände zusammen.
+   Free Bet (außer 10er): nur die erste Hand spielt mit echtem Geld, alle weiteren mit Gratis-Einsatz (evF).
+   Gratis-Hände werden für sich optimal gespielt (nach evF: ein Verlust kostet dort nichts). */
 const maxHands=p=>p===11&&!R.rsa?2:R.rsp;
 function splitO(p,X,m,maxH){
  if(maxH===undefined)maxH=maxHands(p);
- const ace=p===11,one=ace&&!R.hsa,q=X.CP(p);
- const handWith=c=>{const[a,b]=add(p,ace?1:0,c);if(one)return standO(a,X.D);
-  const opts=[standO(a,X.D),hitO(a,b,X,m)];if(canD(a,b,true))opts.push(dblO(a,b,X));
-  return opts.reduce((x,y)=>y.ev>x.ev?y:x)};
+ const ace=p===11,one=ace&&!R.hsa,q=X.CP(p),mf={};
+ const handWith=(c,f)=>{const[a,b]=add(p,ace?1:0,c);if(one)return standO(a,X.D);
+  const opts=[standO(a,X.D),hitO(a,b,X,f?mf:m,f)];if(canD(a,b,true))opts.push(dblO(a,b,X));
+  return opts.reduce((x,y)=>val(y,f)>val(x,f)?y:x)};
  const others=CARDS.filter(c=>c!==p),qo=1-q;
- const np=qo>0?mix(others.map(c=>[X.CP(c)/qo,handWith(c)])):O(0,0,0,0),pp=handWith(p);
+ const per=f=>[qo>0?mix(others.map(c=>[X.CP(c)/qo,handWith(c,f)])):O(0,0,0,0,0),handWith(p,f)];
+ const[np,pp]=per(false),[npF,ppF]=freeSplit(p)?per(true):[np,pp];
  /* erwartete Anzahl Hände ohne (A) bzw. mit nicht mehr splitbarem Paar (B); k offene Hände, h Hände gesamt */
  const memo={};
  const cnt=(k,h)=>{if(!k)return[0,0];const id=k+'/'+h;if(memo[id])return memo[id];
   const r1=cnt(k-1,h);let A=qo*(1+r1[0]),B=qo*r1[1];
   if(h<maxH){const r2=cnt(k+1,h+1);A+=q*r2[0];B+=q*r2[1]}else{A+=q*r1[0];B+=q*(1+r1[1])}
   return memo[id]=[A,B]};
- const[A,B]=cnt(2,2),n=A+B;
- return{w:(A*np.w+B*pp.w)/n,p:(A*np.p+B*pp.p)/n,l:(A*np.l+B*pp.l)/n,ev:A*np.ev+B*pp.ev};
+ const[A,B]=cnt(2,2),n=A+B,ev=A*np.ev+B*pp.ev;
+ const evF=A*npF.evF+B*ppF.evF; /* alle Hände gratis gespielt */
+ /* Free Bet: eine Hand mit echtem Geld (ev/n), die übrigen gratis */
+ return{w:(A*np.w+B*pp.w)/n,p:(A*np.p+B*pp.p)/n,l:(A*np.l+B*pp.l)/n,ev:freeSplit(p)?ev/n+evF*(n-1)/n:ev,evF};
 }
 function startState(h){
  if(h.t==='hard')return[h.tot,0];if(h.t==='soft')return[11+h.x,1];
@@ -144,6 +174,15 @@ function buildStrat(){
  for(let x=2;x<=9;x++)hs.push({t:'soft',x,c:[11,x]});
  for(let p=2;p<=11;p++)hs.push({t:'pair',p,c:[p,p]});
  for(const h of hs)for(const d of UP){const hh=Object.assign({},h,{d});STRAT[cls(hh)+':'+d]=bestOf(evaluate(hh).r)}
+}
+/* Free Bet: Strategie für Gratis-Hände nach einem Split (zwei Karten, Verdoppeln erlaubt wie nach Split) */
+function buildFreeStrat(){
+ const F={};
+ for(const d of UP){
+  for(let t=5;t<=17;t++){const a=t<=11?2:t-10,b=t-a;F['hard:'+t+':'+d]=bestOf(optionsAfter([a,b],d,{dbl:canD(t,0,true),free:true}))}
+  for(let x=2;x<=9;x++)F['soft:'+x+':'+d]=bestOf(optionsAfter([11,x],d,{dbl:canD(11+x,1,true),free:true}));
+ }
+ return F;
 }
 const stratFor=h=>h.t==='hard'&&h.tot>17?'S':STRAT[cls(h)+':'+h.d]; /* harte 18–20: immer Stand */
 
@@ -201,15 +240,17 @@ function startHand(c1,c2,up){
  return{t:'hard',tot:c1+c2,c:[c1,c2],d:up};
 }
 /* Optionen für einen Folgezug (nach Hit oder Split): Stand, Hit und – wenn erlaubt – Double und erneuter Split.
-   o = {dbl, hit (Standard true), split: wie viele Hände aus diesem Paar noch entstehen dürfen (0 = kein Split)}.
+   o = {dbl, hit (Standard true), split: wie viele Hände aus diesem Paar noch entstehen dürfen (0 = kein Split),
+        free: Free-Bet-Hand mit Gratis-Einsatz – dann ist ev der Wert für dich (evF), ein Verlust kostet nur zusätzliches echtes Geld}.
    Gerechnet mit einem Schuh, aus dem nur die Dealer-Karte fehlt (total-dependent wie Strategietabellen),
    ohne Peek inkl. Dealer-Blackjack-Risiko. */
 function optionsAfter(vals,up,o={}){
- const X=makeCtx([up],up),m={},[t,s]=handVal(vals);
+ const X=makeCtx([up],up),m={},[t,s]=handVal(vals),f=!!o.free;
  const r={S:standO(t,X.D)};
- if(o.hit!==false)r.H=hitO(t,s,X,m);
+ if(o.hit!==false)r.H=hitO(t,s,X,m,f);
  if(o.dbl)r.D=dblO(t,s,X);
- if(o.split>=2&&vals.length===2&&vals[0]===vals[1])r.P=splitO(vals[0],X,m,o.split);
+ if(o.split>=2&&vals.length===2&&vals[0]===vals[1])r.P=splitO(vals[0],X,{},o.split);
+ if(f)for(const k in r)r[k]=Object.assign({},r[k],{ev:r[k].evF});
  if(!peeks(up)&&X.pBJ>0){
   const pb=X.pBJ,stake={H:1,S:1,D:R.obo?1:2,P:R.obo?1:2};
   for(const k in r){const v=r[k];r[k]={w:v.w*(1-pb),p:v.p*(1-pb),l:v.l*(1-pb)+pb,ev:v.ev*(1-pb)-stake[k]*pb}}

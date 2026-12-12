@@ -3,9 +3,10 @@
 function why(h,X,r){
  const d=h.d,a=h.ans,db=pc(X.D[5]),dl=lbl(d);
  const weak=d<=6;
- const dealerS=weak
+ const dealerS=(weak
   ?`Der Dealer zeigt eine ${dl} – eine schwache Karte. Er muss ziehen, bis er mindestens 17 hat, und überkauft sich dabei in rund ${db} der Fälle.`
-  :`Der Dealer zeigt eine ${dl} – eine starke Karte. Er überkauft sich nur in rund ${db} der Fälle und landet meist auf 17 bis 21.`;
+  :`Der Dealer zeigt eine ${dl} – eine starke Karte. Er überkauft sich nur in rund ${db} der Fälle und landet meist auf 17 bis 21.`)
+  +(R.fb?` Eine 22 des Dealers zählt bei Free Bet nur als Push (rund ${pc(X.D[6])} zusätzlich) – das macht Stehenbleiben mit schwachen Händen weniger attraktiv.`:'');
  const tip=`${handName(h)}: ${rowRule(h)}.`;
  const[t0,s0]=startState(h);
  const noDbl=h.sit||!canD(t0,s0,false); /* h.sit: Hand mit mehr als zwei Karten */
@@ -17,10 +18,15 @@ function why(h,X,r){
  }
  if(h.t==='pair'){
   const p=h.p,tot=p===11?12:p*2;
+  if(R.fb&&p!==10&&p!==5){
+   ex=a==='P'?`Bei Free Bet kostet dich dieser Split nichts: Die zweite Hand spielt mit einem Gratis-Einsatz des Casinos. Gewinnt sie, bekommst du den Gewinn; verliert sie, verlierst du nichts. ${p===11?'Zwei Asse als Soft 12 sind ohnehin schwach – gesplittet startet jede Hand mit 11.':p>=8?`Statt einer ${p===9?'18':'16'} hast du so eine Hand mit echtem Einsatz und eine Gratis-Chance dazu.`:`Eine ${tot} als eine Hand ist schwach – zwei Hände mit je ${p}, eine davon gratis, sind deutlich mehr wert.`}`
+    :`Der Split wäre gratis – trotzdem ist ${N[a]} hier knapp besser.`;
+   return{ex,tip};
+  }
   if(p===11)ex='Zwei Asse zählen zusammen nur als Soft 12 – eine schwache Hand. Gesplittet startet jede Hand mit 11, und fast ein Drittel aller Karten (alle Zehner und Bilder) macht daraus 21. Du bekommst pro Ass zwar nur noch eine Karte, aber das ist trotzdem mit Abstand am besten.';
   else if(p===8)ex=a==='P'?'Zwei Achten sind 16 – die schlechteste Hand im Blackjack: Stehen gewinnt fast nur, wenn der Dealer überkauft, und Ziehen überkauft dich in über 60 % der Fälle. Zwei Hände, die jeweils mit 8 starten, sind viel besser – selbst gegen starke Dealer-Karten verlierst du gesplittet im Schnitt weniger Geld.':`Zwei Achten sind 16 – eigentlich splittet man sie. Gegen die ${dl} ist bei diesen Regeln aber ${N[a]} knapp besser.`;
   else if(p===10)ex='Zwei Zehner sind 20 – nach Blackjack die beste Hand, die du haben kannst. Sie gewinnt gegen fast jede Dealer-Karte deutlich öfter, als sie verliert. Zwei Hände, die mit 10 starten, sind im Schnitt schlechter als eine sichere 20.';
-  else if(p===5)ex='Zwei Fünfer sind eine harte 10 – eine der besten Startsummen zum Verdoppeln. Zwei Hände mit je 5 wären dagegen schwach (15 nach einer Zehn). Spiel die Hand also genau wie eine 10: '+(a==='D'?'gegen die '+dl+' verdoppeln.':noDbl?'Verdoppeln ist bei deinen Regeln hier nicht erlaubt, also ziehen.':'gegen die '+dl+' nur ziehen, weil der Dealer selbst stark ist.');
+  else if(p===5)ex='Zwei Fünfer sind eine harte 10 – eine der besten Startsummen zum Verdoppeln. Zwei Hände mit je 5 wären dagegen schwach (15 nach einer Zehn). Spiel die Hand also genau wie eine 10: '+(a==='D'?'gegen die '+dl+' verdoppeln'+(R.fb?' – bei Free Bet sogar gratis.':'.'):noDbl?'Verdoppeln ist bei deinen Regeln hier nicht erlaubt, also ziehen.':'gegen die '+dl+' nur ziehen, weil der Dealer selbst stark ist.');
   else if(p===9){
    if(a==='P')ex=`18 klingt gut, reicht aber gegen eine ${dl} nicht sicher. ${weak?'Gegen die schwache Karte startest du lieber zwei Hände mit je 9, die beide gute Chancen haben – so verdienst du an der Schwäche des Dealers doppelt.':'Der Dealer kommt oft auf 19 oder 20. Zwei Hände mit je 9 (eine Zehn macht 19) schlagen ihn häufiger als eine einzelne 18.'}`;
    else ex=d===7?'Gegen eine 7 landet der Dealer am häufigsten auf 17 – und die schlägt deine 18 bereits. Deshalb behältst du die 18.':`Gegen eine ${dl} wären auch zwei 9er-Hände Außenseiter. Die 18 als eine Hand verliert weniger Geld als zwei Hände mit doppeltem Einsatz.`;
@@ -35,7 +41,7 @@ function why(h,X,r){
   const s=11+h.x;
   const base=`„Soft“ heißt: Das Ass zählt als 11, kann aber jederzeit zu 1 werden. Mit Soft ${s} kannst du durch eine weitere Karte also nicht überkaufen.`;
   if(a==='S'&&h.x>=8)ex=`Soft ${s} ist eine starke Hand – ${s} schlägt alle Dealer-Ergebnisse von 17 bis ${s-1}. Ziehen würde dich meistens nur verschlechtern.`;
-  else if(a==='D')ex=`${base} ${dealerS} Darum ziehst du nicht nur, sondern verdoppelst: Du bekommst genau eine Karte bei doppeltem Einsatz und nutzt die Schwäche des Dealers aus.`;
+  else if(a==='D')ex=`${base} ${dealerS} Darum ziehst du nicht nur, sondern verdoppelst: Du bekommst genau eine Karte bei doppeltem Einsatz und nutzt die Schwäche des Dealers aus.${R.fb?' Achtung: Bei Free Bet ist ein Soft-Double nicht gratis, es kostet echtes Geld.':''}`;
   else if(h.sit&&a==='H')ex=`${base} Soft ${s} ist ${h.x===7?'gegen die '+dl+' zu schwach – der Dealer kommt oft auf 19 oder 20':'zu schwach, um damit stehen zu bleiben'}. Verdoppeln geht mit mehr als zwei Karten nicht mehr, also ziehst du – risikolos, weil du nicht überkaufen kannst.`;
   else if(a==='S')ex=`Soft 18 ist gegen die ${dl} im Vorteil – der Dealer landet oft auf 17 oder 18. ${noDbl?'':'Verdoppeln bringt hier nicht genug zusätzlich, '}also einfach stehen.`;
   else ex=`${base} Soft ${s} ist ${h.x===7?'gegen die '+dl+' zu schwach – der Dealer kommt oft auf 19 oder 20':'zu schwach, um damit stehen zu bleiben – sie gewinnt nur, wenn der Dealer überkauft'}. ${noDbl&&weak?'Verdoppeln wäre gegen die schwache '+dl+' interessant, ist bei deinen Regeln mit Soft-Händen aber nicht erlaubt.':weak?'Die '+dl+' ist aber nicht schwach genug, um zu verdoppeln.':''} Ziehen ist risikolos.`;
@@ -46,7 +52,8 @@ function why(h,X,r){
  if(t>=17)ex=`Mit ${t} würdest du beim Ziehen in rund ${bp} der Fälle überkaufen. Das Risiko ist viel zu hoch – stehen und hoffen, dass der Dealer schlechter abschneidet.`;
  else if(t<=11){
   const ten=t===11?'21':t===10?'20':t===9?'19':String(t+10);
-  if(a==='D')ex=`Mit ${t} kannst du nicht überkaufen, und fast ein Drittel aller Karten (alle Zehner und Bilder) macht daraus ${ten}. ${dealerS} Du bist hier Favorit, also legst du nach: doppelter Einsatz, eine Karte.`;
+  if(a==='D'&&R.fb&&!noDbl&&t>=9)ex=`Harte ${t} verdoppelst du bei Free Bet gratis: Gewinnst du, bekommst du den doppelten Gewinn – verlierst du, kostet es nur deinen Grundeinsatz. Mit ${t} kannst du nicht überkaufen, und fast ein Drittel aller Karten macht daraus ${ten}. Darum verdoppelst du gegen jede Dealer-Karte.`;
+  else if(a==='D')ex=`Mit ${t} kannst du nicht überkaufen, und fast ein Drittel aller Karten (alle Zehner und Bilder) macht daraus ${ten}. ${dealerS} Du bist hier Favorit, also legst du nach: doppelter Einsatz, eine Karte.`;
   else if(t<=8&&!(noDbl===false&&r.D&&r.D.ev>r.H.ev-0.03))ex=`Mit ${t} kannst du durch eine Karte nicht überkaufen. Stehen wäre fatal: Du gewinnst dann nur, wenn der Dealer überkauft. Jede weitere Karte kann dich nur verbessern.`;
   else if(noDbl&&t>=9)ex=`Mit ${t} ziehst du auf jeden Fall. Verdoppeln wäre ${weak?'gegen die schwache '+dl+' gut':'eine Überlegung'}, ist bei deinen Tischregeln mit ${t} aber nicht erlaubt.`;
   else ex=`Mit ${t} ziehst du auf jeden Fall. Verdoppeln lohnt sich aber nur, wenn du klar Favorit bist – ${d>=10?'gegen eine '+dl+' kommt der Dealer selbst oft auf 20 oder 21.':weak?'gegen die '+dl+' ist der Vorteil noch zu klein.':'gegen die '+dl+' ist der Dealer zu stark.'}`;
@@ -58,8 +65,8 @@ function why(h,X,r){
  return{ex,tip};
 }
 function evHTML(h,pick,r,X){
- const keys=Object.keys(r),best=bestOf(r);
- const sub={H:'',S:'',D:'2× Einsatz',P:'2 Hände',R:'½ Einsatz zurück'};
+ const keys=Object.keys(r),best=bestOf(r),[t0,s0]=startState(h);
+ const sub={H:'',S:'',D:R.fb&&freeDbl(t0,s0)?'gratis':'2× Einsatz',P:R.fb&&h.p!==10?'2 Hände, gratis':'2 Hände',R:'½ Einsatz zurück'};
  const rows=['H','S','D','P','R'].filter(k=>r[k]).map(k=>{const o=r[k];
   return`<div class="opt${k===best?' best':''}${k===pick?' pick':''}"><div class="n">${N[k]}${sub[k]?'<small>'+sub[k]+'</small>':''}</div>
   <div class="bar" aria-hidden="true"><i class="bw" style="width:${o.w*100}%"></i><i class="bp" style="width:${o.p*100}%"></i><i class="bl" style="width:${o.l*100}%"></i></div>
@@ -72,7 +79,7 @@ function evHTML(h,pick,r,X){
  if(best!==h.ans)cost+=`<p class="evnote">Hinweis: Bei genau diesen Karten liegt ${N[best]} um ${gap(r[best].ev-r[h.ans].ev)} vorn. Das hängt an den konkreten Karten, die schon aus dem Schuh sind – die Basic Strategy für ${handName(h)} gegen ${lbl(h.d)} bleibt trotzdem ${N[h.ans]}.</p>`;
  let bj='';
  if(h.d===11||h.d===10)bj=peeks(h.d)?` Der Dealer hat bereits nachgesehen und keinen Blackjack – die Werte gelten für diese Situation.`:`${R.peek==='ace'?' Bei deinen Regeln sieht der Dealer nur bei einem Ass nach, nicht bei einer Zehn.':''} Ohne Nachsehen hat der Dealer in ${pc(X.pBJ)} der Fälle Blackjack; dann verlierst du ${R.obo?'nur deinen Grundeinsatz – zusätzliche Einsätze für Double und Split bekommst du zurück':'alles, auch verdoppelte und gesplittete Einsätze'}. Das ist eingerechnet.`;
- return`<div class="ev"><h3>Alle Optionen im Vergleich (pro 100 $ Einsatz)</h3>${rows}${cost}<p class="evnote">Der Betrag rechts zeigt, was du mit dieser Option auf lange Sicht im Schnitt gewinnst oder verlierst – der faire Vergleich, weil Double und Split mehr Geld riskieren. Der Balken zeigt, wie oft die Hand gewinnt (grün), unentschieden ausgeht (grau) oder verliert (rot)${h.t==='pair'?'; bei Split pro Hand':''}. Gerechnet mit deinen Tischregeln (${rulesSum()}).${bj}</p></div>`;
+ return`<div class="ev"><h3>Alle Optionen im Vergleich (pro 100 $ Einsatz)</h3>${rows}${cost}<p class="evnote">Der Betrag rechts zeigt, was du mit dieser Option auf lange Sicht im Schnitt gewinnst oder verlierst – der faire Vergleich, weil Double und Split mehr Geld riskieren${R.fb?' (bei Free Bet zählt ein Gratis-Einsatz beim Gewinn mit, beim Verlust nicht)':''}. Der Balken zeigt, wie oft die Hand gewinnt (grün), unentschieden ausgeht (grau) oder verliert (rot)${h.t==='pair'?'; bei Split pro Hand':''}. Gerechnet mit deinen Tischregeln (${rulesSum()}).${bj}</p></div>`;
 }
 
 

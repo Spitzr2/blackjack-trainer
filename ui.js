@@ -1,12 +1,14 @@
 /* Blackjack Strategie-Trainer – Spiel und Anzeige (nutzt engine.js und texte.js, startet die App) */
 /* ---- Modi (Menü oben links, Variable app) ----
-   'game':  Spiel wie am Tisch mit Einsatz und Konto, alle Hände echt aus dem Schuh.
+   'game':  Spiel wie am Tisch mit Einsatz und Konto, alle Hände echt aus dem Schuh. Zwei Varianten (vr):
+            'classic' = Klassisches Blackjack, 'free' = Free Bet Blackjack (Gratis-Double/-Split, Dealer-22 = Push).
             phase 'bet' → 'play' → 'dealer' → 'bet'. Jeder Zug wird bewertet (erster Zug: Strategietabelle,
             Folgezüge: optionsAfter). Split mit Resplit bis R.rsp Hände.
-   'quick': Quick Training – nur Entscheidungen, ohne Zeitdruck. Auswahl der Hände (pick) inkl. „Fehler“.
+   'quick': Quick Training – nur Entscheidungen, ohne Zeitdruck. Variante (qv) und Auswahl der Hände (pick) inkl. „Fehler“.
             phase 'play' (Frage) → 'shown' (richtig: kurz, dann nächste Hand; falsch: EV auf den Tasten,
             Kurz-Erklärung über „Weiter“, ausführliche Erklärung eingeklappt im Fenster „Erklärung“).
    'count': Card Counting – noch Platzhalter.
+   Jede Variante hat eigene Regeln (RS in engine.js), Strategietabelle und Hausvorteil (rulesCalc, useVar).
    Weitere Bereiche (Regeln, Tabelle, Statistik, Info) sind Fenster von unten (Sheets, openSheet);
    am Desktop stehen Auswertung und Strategietabelle fest rechts neben dem Tisch. */
 const SU=['♠','♥','♦','♣'];
@@ -34,10 +36,16 @@ function mkSit(t,v){
  return t==='soft'?{t,x:v,c:[11,v],sit:true}:mkHardTotal(v);
 }
 const APPS=['game','quick','count'],PICKS=['all','hard','soft','pair','miss'];
-const APP_NAME={game:'Spiel',quick:'Quick Training',count:'Card Counting'};
-let app='game',pick='all',phase='bet',round=null,nd=0;
-try{const s=JSON.parse(localStorage.getItem('bjmode'));if(s){if(APPS.includes(s.app))app=s.app;if(PICKS.includes(s.pick))pick=s.pick}}catch(e){}
-const saveMode=()=>{try{localStorage.setItem('bjmode',JSON.stringify({app,pick}))}catch(e){}};
+const VARS=['classic','free'],VAR_NAME={classic:'Klassisch',free:'Free Bet'};
+const APP_NAME={quick:'Quick Training',count:'Card Counting'};
+let app='game',pick='all',vr='classic',qv='classic',phase='bet',round=null,nd=0;
+try{const s=JSON.parse(localStorage.getItem('bjmode'));if(s){if(APPS.includes(s.app))app=s.app;if(PICKS.includes(s.pick))pick=s.pick;
+ if(VARS.includes(s.vr))vr=s.vr;if(VARS.includes(s.qv))qv=s.qv}}catch(e){}
+const saveMode=()=>{try{localStorage.setItem('bjmode',JSON.stringify({app,pick,vr,qv}))}catch(e){}};
+/* Titel oben links (kurz, passt aufs Handy) und Unterzeile */
+const appName=()=>app==='game'?[vr==='free'?'Free Bet':'Klassisch','Blackjack-Tisch']:app==='quick'?['Quick Training','Strategie: '+VAR_NAME[qv]]:[APP_NAME[app],'Blackjack Trainer'];
+/* aktive Variante: Spiel → vr, Quick Training → qv, sonst klassisch */
+const curVar=()=>app==='quick'?qv:app==='game'?vr:'classic';
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isDesk=()=>matchMedia('(min-width:1000px)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,RM()?Math.min(ms,120):ms));
@@ -98,11 +106,15 @@ function fromKey(k){
  else if(t==='soft')h={t,c:[11,n],x:n};else h={t,c:[n,n],p:n};
  h.d=+d;return h;
 }
-function missWrong(k){let e=st.miss.find(x=>x.k===k);if(!e){e={k};st.miss.push(e);if(st.miss.length>80)st.miss.shift()}e.c=0;e.due=st.n+MISS_GAP[0]}
+/* jeder Fehler gehört zu einer Variante (v; alte Einträge ohne v = klassisch) */
+const missV=e=>e.v||'classic';
+const findMiss=k=>st.miss.find(x=>x.k===k&&missV(x)===curVar());
+function missWrong(k){let e=findMiss(k);if(!e){e={k,v:curVar()};st.miss.push(e);if(st.miss.length>80)st.miss.shift()}e.c=0;e.due=st.n+MISS_GAP[0]}
 /* zählt nur, wenn die Hand fällig war oder gezielt aus der Fehlerliste kam */
-function missRight(k,served){const e=st.miss.find(x=>x.k===k);if(!e||(!served&&e.due>st.n))return;
+function missRight(k,served){const e=findMiss(k);if(!e||(!served&&e.due>st.n))return;
  e.c++;if(e.c>=MISS_DONE)st.miss=st.miss.filter(x=>x!==e);else e.due=st.n+MISS_GAP[e.c]}
-const dueMiss=()=>st.miss.filter(e=>e.due<=st.n);
+const missOf=v=>st.miss.filter(e=>missV(e)===v);
+const dueMiss=()=>missOf(curVar()).filter(e=>e.due<=st.n);
 
 /* ---- Konto und Einsatz (nur im Spiel) ----
    Der Einsatz bleibt für die nächste Hand liegen. Die Leiste zeigt ihn eingeklappt neben „Austeilen“;
@@ -198,15 +210,18 @@ function flyFromShoe(){
 /* ---- Chips auf dem Tisch ----
    Stapel aus 500/100/25/5 (Rest grau). Nach der Abrechnung: verlorene Chips wandern zum Dealer,
    Gewinne kommen vom Dealer dazu (Animation nur beim ersten Zeichnen). */
+/* cl ' free': Gratis-Einsatz bei Free Bet (goldene Chips) */
 function stackHTML(v,cl=''){
- const chips=[];let rest=Math.round(v*100)/100;
+ const chips=[],fr=cl.includes('free');let rest=Math.round(v*100)/100;
  for(const d of[500,100,25,5])while(rest>=d&&chips.length<7){chips.push(d);rest=Math.round((rest-d)*100)/100}
  if(rest>0&&chips.length<8)chips.push(1);
- return`<div class="stack${cl}" style="--n:${chips.length}" role="img" aria-label="Chips ${money(v)}">${chips.map((d,i)=>`<i class="chip ${chipCls(d)}" style="--i:${i}"></i>`).join('')}<span class="amt">${num(v)}</span></div>`;
+ return`<div class="stack${cl}" style="--n:${chips.length}" role="img" aria-label="${fr?'Gratis-Einsatz':'Chips'} ${money(v)}">${chips.map((d,i)=>`<i class="chip ${fr?'cf':chipCls(d)}" style="--i:${i}"></i>`).join('')}<span class="amt">${fr?'frei ':''}${num(v)}</span></div>`;
 }
+/* Einsatz einer Hand: base/extra = echtes Geld (Grundeinsatz, Double), fb/fx = Gratis-Einsatz (Free Bet: Split, Double) */
+const freeOf=hd=>(hd.fb||0)+(hd.fx||0);
 function handStacks(hd){
- const stake=hd.base+hd.extra;if(!stake)return'';
- if(hd.ret===undefined)return`<div class="stacks">${stackHTML(stake)}</div>`;
+ const stake=hd.base+hd.extra,fr=freeOf(hd);if(!stake&&!fr)return'';
+ if(hd.ret===undefined)return`<div class="stacks">${stake?stackHTML(stake):''}${fr?stackHTML(fr,' free'):''}</div>`;
  const kept=Math.min(stake,hd.ret),win=Math.max(0,Math.round((hd.ret-stake)*100)/100),loss=Math.round((stake-kept)*100)/100,first=!hd.chipsDone;
  hd.chipsDone=true;
  const html=(win?stackHTML(win,first?' pay':''):'')+(kept?stackHTML(kept):'')+(loss&&first?stackHTML(loss,' lose'):'');
@@ -215,8 +230,8 @@ function handStacks(hd){
 
 /* ---- Tisch zeichnen ---- */
 function totTxt(cs){const[t,s]=handVal(vals(cs));return s>0&&t<21?`${t-10}/${t}`:String(t)}
-const RES={win:'Gewonnen',push:'Push',lose:'Verloren',bust:'Überkauft',sur:'Aufgegeben',dbj:'Dealer-Blackjack',bj:'Blackjack!'};
-function dealerTxt(){const t=handVal(vals(round.dc))[0];return round.dbj?'Blackjack':t>21?'überkauft ('+t+')':String(t)}
+const RES={win:'Gewonnen',push:'Push',p22:'Push (Dealer 22)',lose:'Verloren',bust:'Überkauft',sur:'Aufgegeben',dbj:'Dealer-Blackjack',bj:'Blackjack!'};
+function dealerTxt(){const t=handVal(vals(round.dc))[0];return round.dbj?'Blackjack':R.fb&&t===22?'22 – Push':t>21?'überkauft ('+t+')':String(t)}
 const sitName=h=>handName(h)+(h.sit?` (${h.c.length} Karten)`:'');
 function dealerTot(){
  const r=round;
@@ -272,8 +287,8 @@ function showBanner(kind,title,amt){
 }
 function hideBanner(){clearTimeout(bTimer);$('banner').hidden=true}
 function feltUI(){
- $('paytxt').textContent='BLACKJACK ZAHLT '+PAY[R.bj].toUpperCase();
- $('felttxt').textContent=R.h17?'DEALER ZIEHT BIS 16 UND AUF SOFT 17':'DEALER ZIEHT BIS 16 · STEHT AUF ALLEN 17';
+ $('paytxt').textContent=(R.fb?'FREE BET · ':'')+'BLACKJACK ZAHLT '+PAY[R.bj].toUpperCase();
+ $('felttxt').textContent=R.fb?(R.h17?'ZIEHT AUF SOFT 17':'STEHT AUF ALLEN 17')+' · DEALER 22 IST PUSH':R.h17?'DEALER ZIEHT BIS 16 UND AUF SOFT 17':'DEALER ZIEHT BIS 16 · STEHT AUF ALLEN 17';
 }
 
 /* ---- Leiste unten ----
@@ -289,12 +304,15 @@ function dockUI(){
  if(showBet){betUI();return}
  if(acts.hidden)return;
  acts.className='acts'+(wrong?' done':'');
+ /* Free Bet: Gratis-Züge auf den Tasten kennzeichnen */
+ const vs=round?vals(curHand().cs):[],[ft,fs]=handVal(vs),two=vs.length===2;
+ const fr={D:R.fb&&two&&freeDbl(ft,fs),P:R.fb&&two&&vs[0]===vs[1]&&freeSplit(vs[0])};
  acts.querySelectorAll('button').forEach(b=>{const k=b.dataset.a;b.className=k;
   const ev=wrong&&last.r[k]?`<span class="be">${evMoney(last.r[k].ev)}</span>`:'';
-  b.innerHTML=(k==='R'||wrong?'':icon(k))+`<span class="bn">${N[k]}</span>${ev}<kbd>${k}</kbd>`;
+  b.innerHTML=(k==='R'||wrong?'':icon(k))+`<span class="bn">${N[k]}</span>${fr[k]?'<small class="fr">gratis</small>':''}${ev}<kbd>${k}</kbd>`;
   const ok=shown?round.av.includes(k):availNow(k);if(!ok)b.classList.add('off');b.setAttribute('aria-disabled',String(!ok||!!shown));
   if(shown){if(k===last.ans)b.classList.add('best');if(k===last.a&&!last.ok)b.classList.add('pick')}
-  b.setAttribute('aria-label',N[k]+(ev?' '+evMoney(last.r[k].ev)+' pro 100 $':''));
+  b.setAttribute('aria-label',N[k]+(fr[k]?' gratis':'')+(ev?' '+evMoney(last.r[k].ev)+' pro 100 $':''));
   if(k==='R')b.hidden=!R.sur});
 }
 function setStatus(t){$('status').textContent=t}
@@ -322,15 +340,15 @@ function availNow(a){
 }
 /* Bewertung des aktuellen Zugs: erster Zug nach der Strategietabelle, danach (und bei Situationen mit 3+ Karten) nach optionsAfter */
 function grade(){
- const h=round.h,vs=vals(curHand().cs);
+ const h=round.h,hd=curHand(),vs=vals(hd.cs),free=R.fb&&!hd.base&&hd.fb>0; /* Free Bet: Gratis-Hand nach Split */
  if(firstMove()&&!h.sit){h.ans=stratFor(h);const e=evaluate(h);
   return{r:e.r,X:e.X,ans:h.ans,first:true,key:key(h),label:handName(h)+' gegen '+lbl(h.d)}}
  const[t,s]=handVal(vs),pair=vs.length===2&&vs[0]===vs[1];
- const r=optionsAfter(vs,h.d,{dbl:availNow('D'),hit:!acesOnly(),split:canSplitNow()?splitLeft():0});
- const label=(round.split?`Hand ${round.act+1}: `:'')+(pair?handName({t:'pair',p:vs[0]}):(s>0?'Soft ':'Harte ')+t+(vs.length>2?` (${vs.length} Karten)`:''))+' gegen '+lbl(h.d);
+ const r=optionsAfter(vs,h.d,{dbl:availNow('D'),hit:!acesOnly(),split:canSplitNow()?splitLeft():0,free});
+ const label=(round.split?`Hand ${round.act+1}${free?' (gratis)':''}: `:'')+(pair?handName({t:'pair',p:vs[0]}):(s>0?'Soft ':'Harte ')+t+(vs.length>2?` (${vs.length} Karten)`:''))+' gegen '+lbl(h.d);
  /* Fehler mit 3+ Karten werden als Situation gemerkt (für „Meine Fehler“) */
- const sk=vs.length>=3&&(s>0?t>=13&&t<=20:t>=12&&t<=20)?'x'+(s>0?'soft:'+(t-11):'hard:'+t)+':'+h.d:null;
- return{r,X:makeCtx([h.d],h.d),ans:bestOf(r),first:false,key:sk,label};
+ const sk=!free&&vs.length>=3&&(s>0?t>=13&&t<=20:t>=12&&t<=20)?'x'+(s>0?'soft:'+(t-11):'hard:'+t)+':'+h.d:null;
+ return{r,X:makeCtx([h.d],h.d),ans:bestOf(r),first:false,key:sk,label,free};
 }
 function act(a){
  if(phase!=='play'||!availNow(a))return;
@@ -343,14 +361,22 @@ function act(a){
  markMiss();
  if(round.quick){quickAnswer(a,g,ok);return}
  save();stats();
- setNote(ok?`✓ ${N[a]} ist richtig`:`✕ ${N[a]} – besser wäre ${N[g.ans]}`,ok?'ok':'no');
+ setNote(ok?`✓ ${N[a]} ist richtig`:`✕ ${N[a]} – besser wäre ${N[g.ans]}${g.free?' (Gratis-Hand: Verlust kostet nichts)':''}`,ok?'ok':'no');
  const hd=curHand();
  if(a==='H'){hd.cs.push(draw());if(handVal(vals(hd.cs))[0]>=21)hd.done=true}
  else if(a==='S')hd.done=true;
  else if(a==='R'){hd.sur=true;hd.done=true}
- else if(a==='D'){const x=Math.max(0,Math.min(hd.base,bank.bal));bank.bal-=x;hd.extra=x;if(x)snd('chip');hd.cs.push(draw());hd.done=true}
- else if(a==='P'){const b2=Math.max(0,Math.min(hd.base,bank.bal));bank.bal-=b2;if(b2)snd('chip');round.split=true;if(hd.cs[0].v===11)round.aces=true;
-  round.hands.splice(round.act,1,{cs:[hd.cs[0]],base:hd.base,extra:0},{cs:[hd.cs[1]],base:b2,extra:0})}
+/* Free Bet: Gratis-Double/-Split setzen den Gratis-Einsatz (round.bet); bezahlte Züge kosten round.bet (bzw. was noch da ist) */
+ const unit=R.fb?round.bet:hd.base;
+ if(a==='D'){const[t0,s0]=handVal(vals(hd.cs));
+  if(freeDbl(t0,s0)){hd.fx=round.bet;if(round.bet)snd('chip')}
+  else{const x=Math.max(0,Math.min(unit,bank.bal));bank.bal-=x;hd.extra=x;if(x)snd('chip')}
+  hd.cs.push(draw());hd.done=true}
+ else if(a==='P'){let nh;
+  if(freeSplit(hd.cs[0].v)){nh={cs:[hd.cs[1]],base:0,extra:0,fb:round.bet};if(round.bet)snd('chip')}
+  else{const b2=Math.max(0,Math.min(unit,bank.bal));bank.bal-=b2;if(b2)snd('chip');nh={cs:[hd.cs[1]],base:b2,extra:0}}
+  round.split=true;if(hd.cs[0].v===11)round.aces=true;
+  round.hands.splice(round.act,1,{cs:[hd.cs[0]],base:hd.base,extra:0,fb:hd.fb||0},nh)}
  saveBank();bankUI();advance();
 }
 
@@ -365,7 +391,7 @@ function newRound(){
  bank.bal=Math.round((bank.bal-bet)*100)/100;betHist=[];setEdit(false);
  /* Reihenfolge wie am Tisch: Spieler, Dealer offen, Spieler, Dealer verdeckt */
  const pc1=mkCard(c1),pc2=mkCard(c2),dc1=mkCard(up),dc2=mkCard(hole);
- round={h:startHand(c1,c2,up),shoe,bet,dc:[dc1,dc2],hands:[{cs:[pc1,pc2],base:bet,extra:0}],
+ round={h:startHand(c1,c2,up),shoe,bet,dc:[dc1,dc2],hands:[{cs:[pc1,pc2],base:bet,extra:0,fb:0,fx:0}],
   act:0,moves:[],split:false,aces:false,dbj:isBJ(hole),holeUp:false};
  phase='play';saveBank();bankUI();if(bet)snd('chip');
  setFb('');hideBanner();setNote('');hl(null);lockUI();renderTable();
@@ -390,18 +416,19 @@ async function dealerTurn(){
  const live=round.hands.some(h=>!h.sur&&handVal(vals(h.cs))[0]<=21);
  await wait(550);await revealHole();
  if(!round.dbj&&live)for(;;){
-  const[t,s]=handVal(vals(round.dc));if(t>=17&&!(R.h17&&t===17&&s>0)){setStatus(t>21?'Dealer überkauft sich':'Dealer steht auf '+t);break}
+  const[t,s]=handVal(vals(round.dc));if(t>=17&&!(R.h17&&t===17&&s>0)){setStatus('Dealer steht auf '+t);break}
   setStatus('Dealer zieht …');
   await wait(720);round.dc.push(draw());renderTable();
-  if(handVal(vals(round.dc))[0]>21){setStatus('Dealer überkauft sich');break}
+  const t2=handVal(vals(round.dc))[0];if(t2>21){setStatus(R.fb&&t2===22?'Dealer hat 22 – Push':'Dealer überkauft sich');break}
  }
  if(!live)setStatus('Abrechnung …');
  await wait(450);
- const dt=handVal(vals(round.dc))[0];let net=0;
+ const dt=handVal(vals(round.dc))[0],p22=R.fb&&dt===22;let net=0;
  round.hands.forEach((hd,i)=>{const stake=hd.base+hd.extra,t=hd.tot=handVal(vals(hd.cs))[0];
-  hd.res=round.dbj?'dbj':hd.sur?'sur':t>21?'bust':dt>21||t>dt?'win':t===dt?'push':'lose';
-  /* OBO: bei Dealer-Blackjack ohne Peek geht nur der Grundeinsatz der ersten Hand verloren */
-  const ret=hd.res==='win'?2*stake:hd.res==='push'?stake:hd.res==='sur'?hd.base/2:hd.res==='dbj'&&R.obo?stake-(i===0?hd.base:0):0;
+  hd.res=round.dbj?'dbj':hd.sur?'sur':t>21?'bust':p22?'p22':dt>21||t>dt?'win':t===dt?'push':'lose';
+  /* Free Bet: Gratis-Einsätze werden beim Gewinn mit ausgezahlt, sonst nimmt sie der Dealer zurück.
+     OBO: bei Dealer-Blackjack ohne Peek geht nur der Grundeinsatz der ersten Hand verloren */
+  const ret=hd.res==='win'?2*stake+freeOf(hd):hd.res==='push'||hd.res==='p22'?stake:hd.res==='sur'?hd.base/2:hd.res==='dbj'&&R.obo?stake-(i===0?hd.base:0):0;
   hd.ret=ret;hd.net=ret-stake;bank.bal+=ret;net+=hd.net});
  endRound(net);
 }
@@ -424,7 +451,7 @@ function endRound(net){
  else if(dbj){showBanner('lose','Dealer-Blackjack',amt);snd('lose')}
  else if(net>0||(!round.bet&&hs.some(h=>h.res==='win'))){showBanner('win',hs.length>1?'Gewonnen (gesamt)':'Gewonnen',amt);snd('win')}
  else if(net<0||(!round.bet&&hs.some(h=>h.res==='lose'||h.res==='bust'))){showBanner('lose',bust?'Überkauft':hs.every(h=>h.res==='sur')?'Aufgegeben':'Verloren',amt);snd('lose')}
- else{showBanner('push','Push',round.bet?'Einsatz zurück':'');snd('push')}
+ else{const p=hs.some(h=>h.res==='p22');showBanner('push',p?'Push 22':'Push',p?'Dealer hat 22':round.bet?'Einsatz zurück':'');snd('push')}
  if(round.bet&&hs.some(h=>h.ret>0))snd('chip',.35);
  renderTable();feedback();lockUI();dockUI();chartUI();
  if(round.moves.length)hl(round.h);
@@ -482,8 +509,9 @@ function quickHUD(){
  $('qT').textContent=sess.tn?secs(sess.t/sess.tn):'–';
  $('qS').textContent=sess.streak;
  const due=dueMiss().length;
- $('missCnt').textContent=st.miss.length?(due?due+'/':'')+st.miss.length:'';
- $('missCnt').title=st.miss.length?`${st.miss.length} offen, ${due} fällig`:'';
+ const open=missOf(qv).length;
+ $('missCnt').textContent=open?(due?due+'/':'')+open:'';
+ $('missCnt').title=open?`${open} offen, ${due} fällig`:'';
 }
 
 /* ---- Auswertung ---- */
@@ -527,7 +555,7 @@ function playCell(c,d){
  if(t==='hard')h=mkHardTotal(c==='hard:7'&&Math.random()<.67?rnd(5,7):n);
  else if(t==='soft')h={t,c:[11,n],x:n};else h={t,c:[n,n],p:n};
  h.d=d;closeSheet(true);
- if(app==='quick')quickNew(h);else setApp('quick',h);
+ setApp('quick',{h0:h,qv:tv});
  toTop();
 }
 
@@ -553,31 +581,45 @@ function chartUI(){
  <polygon class="ar" points="${sx(0).toFixed(1)},${H} ${pts} ${sx(h.length-1).toFixed(1)},${H}"/><polyline class="ln" points="${pts}"/></svg>
  <div class="chs"><span>Tief ${money(Math.min(...h))}</span><span>gestrichelt: Start ${money(START_BAL)}</span><span>Hoch ${money(Math.max(...h))}</span></div>`;
 }
+/* Strategietabelle für Variante tv (Umschalter oben im Fenster, startet bei der aktiven Variante).
+   Free Bet: Felder, die anders sind als klassisch bei sonst gleichen Regeln, tragen eine Ecke (df);
+   darunter ein Block für Gratis-Hände nach einem Split (dort kostet ein Verlust nichts). */
+let tv='classic';
+const withRules=(rules,fn)=>{const R0=R;R=rules;try{return fn()}finally{R=R0}};
 function table(){
+ const v=tv,fr=v==='free',c=v===curVar()?{s:STRAT,f:FSTRAT}:rulesCalc(RS[v]),S=c.s;
+ const B=fr?rulesCalc(Object.assign({},RS.free,{fb:false}),true).s:null;
  const code={H:'H',S:'S',D:'D',P:'Sp',R:'Su'};
  const head='<tr><th></th>'+UP.map(d=>`<th>${lbl(d)}</th>`).join('')+'</tr>';
- const row=(id,name,c)=>`<tr><th>${name}</th>`+UP.map(d=>{const a=STRAT[c+':'+d];return`<td class="${a}" id="${id}-${d}" data-c="${c}" data-d="${d}" tabindex="0" role="button" aria-label="${c.startsWith('hard:7')?'Harte 5 bis 7':name} gegen ${lbl(d)}: ${N[a]} – üben">${code[a]}</td>`}).join('')+'</tr>';
+ const row=(id,name,c,M,base,click=true)=>`<tr><th>${name}</th>`+UP.map(d=>{const a=M[c+':'+d],b=base&&base[c+':'+d],df=b&&b!==a;
+  const nm=c.startsWith('hard:7')?'Harte 5 bis 7':name;
+  return`<td class="${a}${df?' df':''}" id="${id}-${d}"${click?` data-c="${c}" data-d="${d}" tabindex="0" role="button"`:''} aria-label="${nm} gegen ${lbl(d)}: ${N[a]}${df?' (anders als '+(base===B?'klassisch':'mit echtem Einsatz')+': '+N[b]+')':''}${click?' – üben':''}">${code[a]}</td>`}).join('')+'</tr>';
  const sep=t=>`<tr class="sep"><th colspan="11">${t}</th></tr>`;
  let h='<thead>'+head+'</thead><tbody>'+sep('Harte Hände');
- h+=row('hard-low','5–7','hard:7');
- for(let t=8;t<=17;t++)h+=row('hard-'+t,t===17?'17+':t,'hard:'+t);
- h+=sep('Soft-Hände');for(let x=2;x<=9;x++)h+=row('soft-'+x,'A,'+x,'soft:'+x);
- h+=sep('Paare');for(let p=2;p<=11;p++)h+=row('pair-'+p,lbl(p)+','+lbl(p),'pair:'+p);
+ h+=row('hard-low','5–7','hard:7',S,B);
+ for(let t=8;t<=17;t++)h+=row('hard-'+t,t===17?'17+':t,'hard:'+t,S,B);
+ h+=sep('Soft-Hände');for(let x=2;x<=9;x++)h+=row('soft-'+x,'A,'+x,'soft:'+x,S,B);
+ h+=sep('Paare');for(let p=2;p<=11;p++)h+=row('pair-'+p,lbl(p)+','+lbl(p),'pair:'+p,S,B);
+ if(fr&&c.f){h+=sep('Gratis-Hand nach Split – Verlust kostet nichts');
+  for(let t=12;t<=17;t++)h+=row('fh-'+t,t,'hard:'+t,c.f,S,false);
+  for(let x=6;x<=9;x++)h+=row('fs-'+x,'A,'+x,'soft:'+x,c.f,S,false)}
  $('tbl').innerHTML=h+'</tbody>';
- $('tnote').textContent=`Berechnet für deine Regeln. Spalten = Dealer-Karte. Tippe auf ein Feld, um genau diese Hand im Quick Training zu üben.`;
- $('legR').hidden=!R.sur;
+ $('tvar').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));
+ $('tnote').textContent=(fr?'Gratis: Double auf harte 9–11 und Split außer 10er. Eine 22 des Dealers ist Push. Felder mit Ecke spielst du anders als klassisch. ':'Spalten = Dealer-Karte. ')
+  +'Berechnet für deine Tischregeln. Tippe auf ein Feld, um die Hand im Quick Training zu üben.';
+ $('legR').hidden=!RS[v].sur;$('legDf').hidden=!fr;
  markMiss();
 }
 const cellId=(t,n)=>t==='hard'?(n<8?'hard-low':'hard-'+Math.min(17,n)):t==='soft'?'soft-'+n:'pair-'+n;
 function hl(h){
  document.querySelectorAll('td.hl').forEach(e=>e.classList.remove('hl'));
- if(!h||h.t==='bj')return;
+ if(!h||h.t==='bj'||tv!==curVar())return;
  const c=$(cellId(h.t,h.t==='hard'?h.tot:h.t==='soft'?h.x:h.p)+'-'+h.d);if(c)c.classList.add('hl');
 }
 /* offene Fehler als Punkt in der Tabelle */
 function markMiss(){
  document.querySelectorAll('#tbl td.mx').forEach(e=>e.classList.remove('mx'));
- for(const e of st.miss){const[t,v,d]=e.k.replace(/^x/,'').split(':');const c=$(cellId(t,+v)+'-'+d);if(c)c.classList.add('mx')}
+ for(const e of missOf(tv)){const[t,v,d]=e.k.replace(/^x/,'').split(':');const c=$(cellId(t,+v)+'-'+d);if(c)c.classList.add('mx')}
 }
 
 /* ---- Hausvorteil anzeigen ---- */
@@ -604,17 +646,31 @@ const PRESETS=[['Standard (USA)',{}],['Las Vegas (H17)',{h17:true,sur:true,rsa:t
  .map(([n,o])=>({n,r:Object.assign({},DEF,o)}));
 const RULE_GROUPS=[['Auszahlung und Schuh',['bj','decks']],['Dealer',['h17','peek','obo']],['Verdoppeln und Split',['dbl','das','rsp','rsa','hsa']],['Aufgeben',['sur']]];
 const sameRules=a=>RULES.every(g=>a[g.k]===R[g.k]);
+/* Strategietabelle, Hausvorteil und (Free Bet) Gratis-Hand-Tabelle zu einem Regelsatz, zwischengespeichert.
+   noF = ohne Gratis-Hand-Tabelle (schneller, z. B. für die Regel-Deltas) */
+const SCACHE={};
+function rulesCalc(rules,noF){
+ const k=JSON.stringify(rules);let c=SCACHE[k];
+ if(!c){const S0=STRAT;c=withRules(rules,()=>{try{buildStrat();return{s:STRAT,he:houseEdge(),f:null}}finally{STRAT=S0}});SCACHE[k]=c}
+ if(!noF&&rules.fb&&!c.f)c.f=withRules(rules,buildFreeStrat);
+ return c;
+}
+let FSTRAT=null;
+/* aktive Variante übernehmen: Regeln, Tabelle, Hausvorteil, Filz */
+function useVar(){
+ const v=curVar();R=RS[v];const c=rulesCalc(R);STRAT=c.s;HE=c.he;FSTRAT=c.f;tv=v;
+ table();rulesUI();heUI();feltUI();calcDeltas();
+}
 /* Wirkung jeder einzelnen Regeländerung und Hausvorteil der Regelsätze, nacheinander im Hintergrund berechnet */
 let dJob=0;
 function calcDeltas(){
- const job=++dJob,base=R,baseS=STRAT,todo=[];
- PRESETS.forEach((p,i)=>todo.push(['p',i,p.r]));
- for(const g of RULES){if(g.show&&!g.show())continue;g.o.forEach((o,i)=>{if(o[0]!==base[g.k])todo.push([g.k,i,o[0]])})}
+ const job=++dJob,base=R,todo=[];
+ if(!R.fb)PRESETS.forEach((p,i)=>todo.push(['p',i,p.r]));
+ for(const g of RULES){if(!ruleVisible(g))continue;g.o.forEach((o,i)=>{if(o[0]!==base[g.k])todo.push([g.k,i,o[0]])})}
  const step=()=>{
   if(job!==dJob||!todo.length)return;
   const[k,i,v]=todo.shift();let he;
-  R=k==='p'?Object.assign({},v):Object.assign({},base,{[k]:v});
-  try{buildStrat();he=houseEdge()}finally{R=base;STRAT=baseS}
+  he=rulesCalc(k==='p'?v:Object.assign({},base,{[k]:v}),true).he;
   if(k==='p'){const el=document.querySelector(`#rulesForm small[data-p="${i}"]`);if(el)el.textContent=(he<0?'Vorteil ':'Hausvorteil ')+hePct(he)}
   else{const el=document.querySelector(`#rulesForm small[data-k="${k}"][data-i="${i}"]`);
    if(el){const d=(he-HE)*100,a=Math.abs(d).toFixed(2).replace('.',',');
@@ -624,22 +680,24 @@ function calcDeltas(){
  setTimeout(step,0);
 }
 function rulesUI(){
+ $('t-rules').textContent='Tischregeln · '+(R.fb?'Free Bet':'Klassisch');
  $('rsum').textContent=rulesSum();
  const seg=g=>`<fieldset class="seg"><legend>${g.t}</legend><div>${g.o.map((o,i)=>`<button type="button" data-k="${g.k}" data-i="${i}" aria-pressed="${R[g.k]===o[0]}">${o[1]}<small data-k="${g.k}" data-i="${i}"></small></button>`).join('')}</div></fieldset>`;
  $('rulesForm').innerHTML=heHTML()
-  +`<div class="presets"><h3>Fertige Regelsätze</h3><div>${PRESETS.map((p,i)=>`<button type="button" data-p="${i}" aria-pressed="${sameRules(p.r)}">${p.n}<small data-p="${i}">…</small></button>`).join('')}</div></div>`
-  +RULE_GROUPS.map(([t,keys])=>{const gs=keys.map(k=>RULES.find(g=>g.k===k)).filter(g=>g&&(!g.show||g.show()));return gs.length?`<h3 class="rg">${t}</h3>`+gs.map(seg).join(''):''}).join('')
-  +`<p class="rnote">Strategietabelle, richtige Antworten, Hausvorteil und alle Wahrscheinlichkeiten werden aus diesen Regeln neu berechnet. Der Hausvorteil ist eine Näherung (die Ziehwahrscheinlichkeiten bleiben nach den ersten drei Karten fest). Die Regelsätze sind typische Beispiele – echte Tische weichen oft ab.</p><button type="button" class="reset" id="rdef">Standardregeln wiederherstellen</button>`;
+  +(R.fb?`<div class="fbfix"><h3>Fest bei Free Bet</h3><ul><li><b>Double gratis</b> auf harte 9, 10 und 11 – alle anderen Zwei-Karten-Hände verdoppelst du mit echtem Geld.</li><li><b>Split gratis</b> bei allen Paaren außer 10er, auch beim erneuten Splitten.</li><li><b>Dealer 22 = Push</b> für alle Hände, die noch im Spiel sind (dein Blackjack wird trotzdem ausgezahlt).</li><li>Der Dealer prüft auf Blackjack, Aufgeben gibt es nicht.</li></ul></div>`
+   :`<div class="presets"><h3>Fertige Regelsätze</h3><div>${PRESETS.map((p,i)=>`<button type="button" data-p="${i}" aria-pressed="${sameRules(p.r)}">${p.n}<small data-p="${i}">…</small></button>`).join('')}</div></div>`)
+  +RULE_GROUPS.map(([t,keys])=>{const gs=keys.map(k=>RULES.find(g=>g.k===k)).filter(g=>g&&ruleVisible(g));return gs.length?`<h3 class="rg">${t}</h3>`+gs.map(seg).join(''):''}).join('')
+  +`<p class="rnote">Strategietabelle, richtige Antworten, Hausvorteil und alle Wahrscheinlichkeiten werden aus diesen Regeln neu berechnet. Der Hausvorteil ist eine Näherung (die Ziehwahrscheinlichkeiten bleiben nach den ersten drei Karten fest). ${R.fb?'Gratis-Hände nach einem Split werden dabei für sich optimal gespielt.':'Die Regelsätze sind typische Beispiele – echte Tische weichen oft ab.'}</p><button type="button" class="reset" id="rdef">Standardregeln wiederherstellen</button>`;
  lockUI();
 }
 /* während einer Spiel-Hand sind die Regeln gesperrt */
 const rulesLocked=()=>app==='game'&&phase!=='bet';
 function lockUI(){const l=rulesLocked();$('rulesForm').classList.toggle('locked',l);$('rlock').hidden=!l}
 function applyRules(){
- try{localStorage.setItem('bjrules',JSON.stringify(R))}catch(e){}
- buildStrat();HE=houseEdge();table();rulesUI();heUI();feltUI();
+ const v=curVar();RS[v]=R;
+ try{localStorage.setItem(v==='free'?'bjrulesfb':'bjrules',JSON.stringify(R))}catch(e){}
+ useVar();
  if(phase==='bet'||phase==='play'||phase==='shown'){renderTable();dockUI()}
- calcDeltas();
 }
 
 /* ---- Fenster von unten (Sheets) ----
@@ -650,6 +708,7 @@ function openSheet(id){
  const s=$('sh-'+id);if(!s)return;
  openMenu(false);
  if(id==='stats')chartUI();
+ if(id==='table'&&tv!==curVar()){tv=curVar();table()}
  if(s.classList.contains('side')&&isDesk()){s.scrollIntoView({behavior:RM()?'auto':'smooth',block:'start'});s.classList.add('pulse');setTimeout(()=>s.classList.remove('pulse'),900);return}
  if(sheetOpen)closeSheet(true);
  sheetRet=document.activeElement;sheetOpen=s;
@@ -668,8 +727,10 @@ function closeSheet(quiet){
 /* ---- Menü und Moduswechsel ---- */
 function modeUI(){
  document.body.dataset.app=app;
- $('appName').textContent=APP_NAME[app];
- document.querySelectorAll('#menu [data-app]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.app===app)));
+ document.body.dataset.v=curVar();
+ const[t,sub]=appName();$('appName').textContent=t;$('appSub').textContent=sub;
+ document.querySelectorAll('#menu [data-app]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.app===app&&(!b.dataset.v||b.dataset.v===vr))));
+ document.querySelectorAll('#qvar button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===qv)));
  document.querySelectorAll('#picks button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===pick)));
  quickHUD();
 }
@@ -677,15 +738,17 @@ function openMenu(o){
  const m=$('menu'),b=$('menuBtn');m.hidden=!o;b.setAttribute('aria-expanded',String(o));
  if(o)(m.querySelector('[aria-checked=true]')||m.querySelector('button')).focus();
 }
-function setApp(a,h0){
+/* o = {v: Variante fürs Spiel, qv: Variante fürs Quick Training, h0: feste Hand fürs Quick Training} */
+function setApp(a,o={}){
  openMenu(false);
- if(a===app&&!h0)return;
+ const nv=a==='game'&&o.v?o.v:vr;
+ if(a===app&&nv===vr&&!o.h0&&!o.qv)return;
  if(app==='game'&&phase!=='bet'){setNote('Spiel erst die laufende Hand zu Ende.');return}
  clearTimeout(qTimer);hideBanner();closeSheet(true);
- app=a;saveMode();modeUI();
+ app=a;vr=nv;if(o.qv)qv=o.qv;saveMode();modeUI();useVar();
  setNote('');hl(null);$('sumbar').hidden=true;
  if(a==='game'){phase='bet';round=null;setFb('');renderTable()}
- else if(a==='quick')quickNew(h0);
+ else if(a==='quick')quickNew(o.h0);
  else{phase='idle';round=null;setFb('')}
  lockUI();dockUI();toTop();
 }
@@ -694,8 +757,8 @@ function setApp(a,h0){
 const INTRO=[
  {ic:'<rect x="3" y="5" width="10" height="14" rx="2"/><rect x="11" y="4" width="10" height="14" rx="2" transform="rotate(8 16 11)"/>',t:'Willkommen am Tisch',
   p:'<p>Hier lernst du Blackjack nach der Basic Strategy – berechnet genau für die Tischregeln, die du einstellst. Gespielt wird nur mit Spielgeld.</p>'},
- {ic:'<path d="M4 7h16M4 12h16M4 17h16"/>',t:'Drei Modi',
-  p:'<ul><li><b>Spiel</b> – echter Tisch mit Einsatz und Konto, der Dealer spielt aus.</li><li><b>Quick Training</b> – nur Entscheidungen, so viel Zeit wie du willst. Deine Fehler kommen gezielt wieder.</li><li><b>Card Counting</b> – kommt bald.</li></ul><p style="margin-top:10px">Umschalten kannst du oben links im Menü.</p>'},
+ {ic:'<path d="M4 7h16M4 12h16M4 17h16"/>',t:'Die Modi',
+  p:'<ul><li><b>Klassisches Blackjack</b> – echter Tisch mit Einsatz und Konto, der Dealer spielt aus.</li><li><b>Free Bet Blackjack</b> – Double auf 9–11 und Split gratis, dafür ist eine Dealer-22 nur Push. Mit eigener Strategietabelle.</li><li><b>Quick Training</b> – nur Entscheidungen, so viel Zeit wie du willst. Deine Fehler kommen gezielt wieder.</li><li><b>Card Counting</b> – kommt bald.</li></ul><p style="margin-top:10px">Umschalten kannst du oben links im Menü.</p>'},
  {ic:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>',t:'So spielst du',
   p:'<p>Tippe unten auf den Einsatz, um ihn zu ändern – er bleibt für die nächsten Hände liegen. Dann <b>Austeilen</b> und selbst entscheiden: Hit, Stand, Double, Split.</p><p>Jeder Zug wird sofort bewertet. Nach der Hand zeigt die Leiste unten, ob du richtig gespielt hast – unter <b>Details</b> steht die ganze Auswertung.</p>'},
  {ic:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/>',t:'Gut zu wissen',
@@ -716,7 +779,7 @@ function closeIntro(){$('intro').hidden=true;try{localStorage.setItem('bjintro',
 $('menuBtn').onclick=e=>{e.stopPropagation();openMenu($('menu').hidden)};
 $('menu').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.app)setApp(b.dataset.app);
+ if(b.dataset.app)setApp(b.dataset.app,{v:b.dataset.v});
  else if(b.dataset.sheet)openSheet(b.dataset.sheet);
  else if(b.id==='sndBtn'){sndOn=!sndOn;try{localStorage.setItem('bjsound',sndOn?'1':'0')}catch(e){}sndUI();snd('chip')}
  else if(b.hasAttribute('data-intro'))showIntro();
@@ -733,7 +796,7 @@ $('placard').onclick=()=>openSheet('rules');
 $('statPl').onclick=()=>openSheet('stats');
 $('rulesForm').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||rulesLocked())return;
- if(b.id==='rdef'){R=Object.assign({},DEF);applyRules();return}
+ if(b.id==='rdef'){R=Object.assign({},R.fb?DEF_FB:DEF);applyRules();return}
  if(b.dataset.p!==undefined){R=Object.assign({},PRESETS[+b.dataset.p].r);applyRules();return}
  const g=RULES.find(x=>x.k===b.dataset.k);if(!g)return;
  R[g.k]=g.o[+b.dataset.i][0];applyRules();
@@ -747,6 +810,8 @@ $('sumbar').addEventListener('click',e=>{
  else if(e.target.closest('[data-next]')&&app==='quick'&&phase==='shown')quickNew();
 });
 $('picks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pick=b.dataset.m;saveMode();modeUI();quickNew()});
+$('qvar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.v===qv)return;setApp('quick',{qv:b.dataset.v})});
+$('tvar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.v===tv)return;tv=b.dataset.v;table();if(round&&round.moves.length)hl(round.h)});
 $('qReset').onclick=()=>{sess={n:0,ok:0,t:0,tn:0,streak:0};quickHUD()};
 $('dealBtn').onclick=()=>{newRound();toTop()};
 $('betToggle').onclick=()=>setEdit($('betEdit').hidden);
@@ -782,8 +847,7 @@ if(window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.s
 /* Offline-Fähigkeit (nur über http/https, nicht beim direkten Öffnen der Datei) */
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-buildStrat();HE=houseEdge();table();rulesUI();heUI();feltUI();stats();bankUI();sndUI();
-modeUI();setFb('');
+modeUI();useVar();stats();bankUI();sndUI();setFb('');
 if(app==='quick')quickNew();else if(app==='count')phase='idle';
-renderTable();dockUI();calcDeltas();
+renderTable();dockUI();
 if(!localStorage.getItem('bjintro'))showIntro();
