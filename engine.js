@@ -15,6 +15,7 @@ const evMoney=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1).replace('.',',')+' 
 const DEF={bj:1.5,decks:6,h17:false,dbl:'any',das:true,rsp:4,rsa:false,hsa:false,sur:false,peek:'all',obo:false,fb:false};
 const DEF_FB=Object.assign({},DEF,{h17:true,rsa:true,fb:true,fdbl:'9-11',pdbl:true,fdas:true});
 const FB_FIXED={dbl:'any',sur:false,peek:'all',obo:false,fb:true}; /* bei Free Bet fest */
+const DEF_CC=Object.assign({},DEF,{h17:true,sur:true}); /* Card Counting: klassische Regeln, eigener Regelsatz */
 let R=Object.assign({},DEF);
 const RULES=[
  {k:'bj',t:'Blackjack zahlt',o:[[1.5,'3 zu 2'],[1.2,'6 zu 5'],[1,'1 zu 1']]},
@@ -40,7 +41,7 @@ function loadRules(key,def){
  if(def.fb)Object.assign(r,FB_FIXED);else r.fb=false;
  return r;
 }
-const RS={classic:loadRules('bjrules',DEF),free:loadRules('bjrulesfb',DEF_FB)};
+const RS={classic:loadRules('bjrules',DEF),free:loadRules('bjrulesfb',DEF_FB),count:loadRules('bjrulescc',DEF_CC)};
 R=RS.classic;
 /* Regel-Knopf bei der aktiven Variante sichtbar? (Free Bet: Double, Surrender und Peek sind fest) */
 const ruleVisible=g=>!(R.fb&&g.k in FB_FIXED)&&!(g.fb&&!R.fb)&&(!g.show||g.show());
@@ -58,9 +59,13 @@ function rulesSum(){
    Dealer zieht nach den Regeln (S17/H17). D = Wahrscheinlichkeit für 17, 18, 19, 20, 21, überkauft, genau 22 (nur Free Bet: Push). Gerechnet wird für den Fall "Dealer hat keinen Blackjack";
    ohne Peek wird das Blackjack-Risiko danach eingerechnet. Split: erneutes Splitten bis R.rsp Hände. */
 function add(t,s,c){t+=c;if(c===11)s++;while(t>21&&s){t-=10;s--}return[t,s]}
+/* COMP = Zusammensetzung des Restschuhs (Card Counting: {2:…, …, 11:…}); null = voller Schuh mit R.decks Decks */
+let COMP=null;
+const fullCnt=()=>{const cnt={};for(const c of CARDS)cnt[c]=COMP?Math.max(0,COMP[c]):(c===10?16:4)*R.decks;return cnt};
+const withComp=(comp,fn)=>{const C0=COMP;COMP=comp;try{return fn()}finally{COMP=C0}};
 function makeCtx(visible,up){
- const cnt={};for(const c of CARDS)cnt[c]=(c===10?16:4)*R.decks;
- for(const v of visible)cnt[v]--;
+ const cnt=fullCnt();
+ for(const v of visible)cnt[v]=Math.max(0,cnt[v]-1);
  const tot=CARDS.reduce((a,c)=>a+cnt[c],0);
  const CP=c=>cnt[c]/tot;
  const memo={};
@@ -205,8 +210,8 @@ function roundEV(a,b,d){ /* a<=b, Ass = 11 */
  return peeks(d)?(1-X.pBJ)*v-X.pBJ:v; /* mit Peek: bei Dealer-Blackjack nur Grundeinsatz verloren */
 }
 function houseEdge(){
- const cnt={};for(const c of CARDS)cnt[c]=(c===10?16:4)*R.decks;
- const n=52*R.decks,cache={};let ev=0;
+ const cnt=fullCnt();
+ const n=CARDS.reduce((a,c)=>a+cnt[c],0),cache={};let ev=0;
  for(const a of CARDS){const pa=cnt[a]/n;cnt[a]--;
   for(const b of CARDS){const pb=cnt[b]/(n-1);cnt[b]--;
    for(const d of CARDS){const pd=cnt[d]/(n-2),lo=Math.min(a,b),hi=Math.max(a,b),k=lo+','+hi+','+d;
@@ -218,6 +223,7 @@ function houseEdge(){
 }
 let HE=0;
 function rowRule(h){
+ if(h.t==='hard'&&h.tot>=18)return'immer Stand'; /* harte 18–20 stehen nicht in der Tabelle */
  const acts={};
  for(const d of UP){const a=STRAT[cls(h)+':'+d];(acts[a]=acts[a]||[]).push(d)}
  const keys=Object.keys(acts);
@@ -263,4 +269,35 @@ function optionsAfter(vals,up,o={}){
   for(const k in r){const v=r[k];r[k]={w:v.w*(1-pb),p:v.p*(1-pb),l:v.l*(1-pb)+pb,ev:v.ev*(1-pb)-stake[k]*pb}}
  }
  return r;
+}
+
+/* ---- Card Counting (Hi-Lo) ----
+   Kartenwerte: 2–6 = +1, 7–9 = 0, 10/Bild/Ass = −1. True Count = Running Count ÷ restliche Decks. */
+const HILO={2:1,3:1,4:1,5:1,6:1,7:0,8:0,9:0,10:-1,11:-1};
+/* Abweichungen von der Basic Strategy (Illustrious 18 + Fab 4, Mehrdeck-Werte nach Schlesinger; H17-Werte wo abweichend).
+   [Hand, Dealer, Aktion ab Index, Aktion darunter, Index S17, Index H17, Gruppe]. Eine Abweichung gilt nur, wenn die
+   berechnete Basic Strategy eine der beiden Aktionen ist (sonst sind die Regeln zu verschieden, z. B. Surrender statt Stand). */
+const IDX=[
+ ['hard:16',10,'S','H',0,0,'I18'],['hard:15',10,'S','H',4,4,'I18'],['pair:10',5,'P','S',5,5,'I18'],['pair:10',6,'P','S',4,4,'I18'],
+ ['hard:10',10,'D','H',4,4,'I18'],['hard:12',3,'S','H',2,2,'I18'],['hard:12',2,'S','H',3,3,'I18'],['hard:11',11,'D','H',1,-1,'I18'],
+ ['hard:9',2,'D','H',1,1,'I18'],['hard:10',11,'D','H',4,3,'I18'],['hard:9',7,'D','H',3,3,'I18'],['hard:16',9,'S','H',5,5,'I18'],
+ ['hard:13',2,'S','H',-1,-1,'I18'],['hard:12',4,'S','H',0,0,'I18'],['hard:12',5,'S','H',-2,-2,'I18'],['hard:12',6,'S','H',-1,-1,'I18'],
+ ['hard:13',3,'S','H',-2,-2,'I18'],
+ ['hard:14',10,'R','H',3,3,'F4'],['hard:15',10,'R','H',0,0,'F4'],['hard:15',9,'R','H',2,2,'F4'],['hard:15',11,'R','H',1,-1,'F4']
+].map(([c,d,a,b,s17,h17,g])=>({c,d,a,b,s17,h17,g}));
+const INS_IDX=3; /* Versicherung / Even Money ab True Count +3 */
+const idxOf=e=>R.h17?e.h17:e.s17;
+/* gültige Abweichungen für eine Zelle der Strategietabelle (Surrender zuerst) */
+function idxFor(c,d){
+ return IDX.filter(e=>e.c===c&&e.d===d&&(e.a!=='R'||R.sur)&&[e.a,e.b].includes(STRAT[c+':'+d]))
+  .sort((x,y)=>(y.a==='R')-(x.a==='R'));
+}
+/* Antwort mit Count: o = {avail: Aktion→erlaubt?}. Liefert {a, e (Abweichung), on (anders als Basic)} oder null */
+function idxAns(c,d,tc,avail){
+ for(const e of idxFor(c,d)){
+  if(avail&&!avail(e.a)&&e.a!=='D')continue; /* z. B. Surrender nicht mehr möglich */
+  let a=tc>=idxOf(e)?e.a:e.b;if(a==='D'&&avail&&!avail('D'))a='H';
+  return{a,e,on:a!==STRAT[c+':'+d]&&!(a==='H'&&e.a==='D'&&STRAT[c+':'+d]==='D')};
+ }
+ return null;
 }

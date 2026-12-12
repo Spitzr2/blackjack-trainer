@@ -7,7 +7,8 @@
    'quick': Quick Training – nur Entscheidungen, ohne Zeitdruck. Variante (qv) und Auswahl der Hände (pick) inkl. „Fehler“.
             phase 'play' (Frage) → 'shown' (richtig: kurz, dann nächste Hand; falsch: EV auf den Tasten,
             Kurz-Erklärung über „Weiter“, ausführliche Erklärung eingeklappt im Fenster „Erklärung“).
-   'count': Card Counting – noch Platzhalter.
+   'count': Card Counting – Zähl-Training (count.js). Der Tisch mit Count ist das Spiel mit Variante vr 'count'
+            (durchgehender Schuh, Mitspieler, Versicherung, Einsatzstaffel, Abweichungen – alles in count.js, hier nur Haken).
    Jede Variante hat eigene Regeln (RS in engine.js), Strategietabelle und Hausvorteil (rulesCalc, useVar).
    Weitere Bereiche (Regeln, Tabelle, Statistik, Info) sind Fenster von unten (Sheets, openSheet);
    am Desktop stehen Auswertung und Strategietabelle fest rechts neben dem Tisch. */
@@ -36,16 +37,18 @@ function mkSit(t,v){
  return t==='soft'?{t,x:v,c:[11,v],sit:true}:mkHardTotal(v);
 }
 const APPS=['game','quick','count'],PICKS=['all','hard','soft','pair','miss'];
-const VARS=['classic','free'],VAR_NAME={classic:'Klassisch',free:'Free Bet'};
+const VARS=['classic','free','count'],VAR_NAME={classic:'Klassisch',free:'Free Bet',count:'Counting'};
 const APP_NAME={quick:'Quick Training',count:'Card Counting'};
-let app='game',pick='all',vr='classic',qv='classic',phase='bet',round=null,nd=0;
+let app='game',pick='all',vr='classic',qv='classic',cm='drill',phase='bet',round=null,nd=0;
 try{const s=JSON.parse(localStorage.getItem('bjmode'));if(s){if(APPS.includes(s.app))app=s.app;if(PICKS.includes(s.pick))pick=s.pick;
- if(VARS.includes(s.vr))vr=s.vr;if(VARS.includes(s.qv))qv=s.qv}}catch(e){}
-const saveMode=()=>{try{localStorage.setItem('bjmode',JSON.stringify({app,pick,vr,qv}))}catch(e){}};
+ if(VARS.includes(s.vr))vr=s.vr;if(VARS.includes(s.qv))qv=s.qv;if(s.cm==='table')cm='table'}}catch(e){}
+/* cm = zuletzt genutzter Teil von Card Counting ('drill' = Zähl-Training, 'table' = am Tisch) */
+const saveMode=()=>{try{localStorage.setItem('bjmode',JSON.stringify({app,pick,vr,qv,cm}))}catch(e){}};
 /* Titel oben links (kurz, passt aufs Handy) und Unterzeile */
-const appName=()=>app==='game'?[vr==='free'?'Free Bet':'Klassisch','Blackjack-Tisch']:app==='quick'?['Quick Training','Strategie: '+VAR_NAME[qv]]:[APP_NAME[app],'Blackjack Trainer'];
-/* aktive Variante: Spiel → vr, Quick Training → qv, sonst klassisch */
-const curVar=()=>app==='quick'?qv:app==='game'?vr:'classic';
+const appName=()=>app==='game'?(vr==='count'?['Card Counting','Am Tisch · Hi-Lo']:[vr==='free'?'Free Bet':'Klassisch','Blackjack-Tisch']):app==='quick'?['Quick Training','Strategie: '+VAR_NAME[qv]]:[APP_NAME[app],'Zähl-Training · Hi-Lo'];
+/* aktive Variante: Spiel → vr, Quick Training → qv, Zähl-Training → count */
+const curVar=()=>app==='quick'?qv:app==='game'?vr:'count';
+const CC=()=>app==='game'&&vr==='count'; /* Tisch mit Card Counting */
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isDesk=()=>matchMedia('(min-width:1000px)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,RM()?Math.min(ms,120):ms));
@@ -164,6 +167,7 @@ function betUI(bump){
  $('refill').hidden=!broke;
  if(!b&&!broke)setEdit(true);
  if(broke)setEdit(false);
+ ccBetUI();
  if(!round)renderTable(bump);
 }
 function refill(){bank.bal=START_BAL;pushHist(START_BAL);saveBank();bankUI();if(app==='game'&&phase==='bet')betUI();chartUI()}
@@ -243,6 +247,8 @@ function dealerTot(){
 function renderTable(bump){
  nd=0;newCards=0;
  const dl=$('dealer'),pl=$('player'),hres=$('hres'),tot=$('total');
+ if(CC())ccHUD();
+ if(!round||!round.cc)$('bots').innerHTML='';
  if(!round){
   dl.innerHTML='<div class="slot"></div><div class="slot"></div>';dl.style.setProperty('--h',.93);
   pl.className='hand idle';pl.removeAttribute('data-n');pl.removeAttribute('data-hn');
@@ -253,6 +259,9 @@ function renderTable(bump){
  const r=round,playing=phase==='play';
  dl.dataset.n=Math.min(5,r.dc.length);dl.style.setProperty('--h',(rowW(r.dc.length)/2).toFixed(3));
  dl.innerHTML=cardsHTML(r.dc,r.holeUp?-1:1)+dealerTot();
+ if(r.cc)$('bots').innerHTML=ccBotsHTML();
+ if(r.out){pl.className='hand idle';pl.removeAttribute('data-n');pl.removeAttribute('data-hn');pl.innerHTML='<div class="ring"></div><p class="outtxt">Du setzt aus</p>';
+  hres.innerHTML='';tot.textContent='Diese Runde ohne dich – zähl trotzdem mit';flyFromShoe();return}
  if(r.hands.length===1){
   const hd=r.hands[0],[t]=handVal(vals(hd.cs)),tt=hd.done||phase!=='play'&&!r.quick?String(t):totTxt(hd.cs); /* nach der Hand nur die Endsumme */
   pl.className='hand';pl.dataset.n=Math.min(5,hd.cs.length);pl.removeAttribute('data-hn');pl.style.setProperty('--h',(rowW(hd.cs.length)/2).toFixed(3));
@@ -277,7 +286,7 @@ function renderTable(bump){
 async function revealHole(){
  const b=$('dealer').querySelector('.card.back');
  if(b&&!RM()){b.classList.remove('new');b.classList.add('flipout');snd('flip');await wait(160)}
- round.holeUp=true;round.dc[1].flipIn=true;renderTable();
+ round.holeUp=true;round.dc[1].flipIn=true;if(round.cc)ccSee(round.dc[1]);renderTable();
 }
 /* großes Ergebnis über dem Tisch, verschwindet nach kurzer Zeit */
 let bTimer=0;
@@ -292,8 +301,9 @@ function hideBanner(){clearTimeout(bTimer);$('banner').hidden=true}
 function feltUI(){
  $('paytxt').textContent='BLACKJACK ZAHLT '+PAY[R.bj].toUpperCase();
  $('felttxt').textContent=R.h17?'DEALER ZIEHT BIS 16 UND AUF SOFT 17':'DEALER ZIEHT BIS 16 · STEHT AUF ALLEN 17';
- $('fbtxt').textContent=R.fb?'FREE BET · DEALER 22 IST PUSH':'';
- $('print').setAttribute('viewBox',R.fb?'0 0 440 86':'0 0 440 72');
+ const cc=curVar()==='count';
+ $('fbtxt').textContent=R.fb?'FREE BET · DEALER 22 IST PUSH':cc?'VERSICHERUNG ZAHLT 2 ZU 1':'';
+ $('print').setAttribute('viewBox',R.fb||cc?'0 0 440 86':'0 0 440 72');
 }
 
 /* ---- Leiste unten ----
@@ -302,10 +312,11 @@ function feltUI(){
 const ICO={H:'<path d="M12 5v14M5 12h14"/>',S:'<path d="M6 12h12"/><path d="M6 7h12M6 17h12" opacity=".5"/>',D:'<path d="M5 8l6 8M11 8l-6 8"/><path d="M14 9.5a2.5 2.5 0 015 0c0 2-5 3.5-5 6.5h5"/>',P:'<path d="M12 20v-6M12 14L6 6M12 14l6-8"/><path d="M4 9V5h4M20 9V5h-4"/>',R:'<path d="M6 6l12 12M18 6L6 18"/>'};
 const icon=k=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
 function dockUI(){
- const g=app==='game',acts=$('acts'),showBet=g&&phase==='bet',dealer=g&&phase==='dealer';
+ const g=app==='game',acts=$('acts'),showBet=g&&phase==='bet',dealer=g&&phase==='dealer',ins=g&&phase==='ins';
  const last=round&&round.moves[round.moves.length-1],shown=app==='quick'&&phase==='shown'&&last,wrong=shown&&!last.ok;
- $('betbar').hidden=!showBet;$('status').hidden=!dealer;acts.hidden=showBet||dealer;
+ $('betbar').hidden=!showBet;$('status').hidden=!dealer;$('insbar').hidden=!ins;acts.hidden=showBet||dealer||ins;
  $('sumbar').hidden=!((showBet&&round)||wrong);
+ if(ins){ccInsUI();return}
  if(showBet){betUI();return}
  if(acts.hidden)return;
  acts.className='acts'+(wrong?' done':'');
@@ -329,7 +340,8 @@ function setStatus(t){$('status').textContent=t}
 /* ---- Züge (Spiel und Quick Training) ---- */
 const curHand=()=>round.hands[round.act];
 const firstMove=()=>round.moves.length===0&&round.hands.length===1;
-const draw=()=>mkCard(round.shoe.draw());
+/* Karte offen ziehen (Card Counting: echte Karte aus dem durchgehenden Schuh, wird gezählt) */
+const draw=()=>{const c=round.shoe.card?round.shoe.card():mkCard(round.shoe.draw());if(round.cc)ccSee(c);return c};
 const acesOnly=()=>round.aces&&!R.hsa; /* gesplittete Asse ohne Ziehen: nur Stand oder erneut splitten */
 function canSplitNow(){
  const cs=curHand().cs;if(cs.length!==2||cs[0].v!==cs[1].v||round.h.sit)return false;
@@ -348,7 +360,18 @@ function availNow(a){
  return false;
 }
 /* Bewertung des aktuellen Zugs: erster Zug nach der Strategietabelle, danach (und bei Situationen mit 3+ Karten) nach optionsAfter */
+/* Card Counting: mit der echten Zusammensetzung des Schuhs rechnen und Abweichungen (Index) anwenden */
 function grade(){
+ if(curVar()!=='count')return gradeBase();
+ const h=round.h,vs=vals(curHand().cs),first=firstMove()&&!h.sit;
+ const g=withComp(ccComp(first?[h.c[0],h.c[1],h.d]:[h.d]),gradeBase);
+ const tc=ccTCnow(),[t,s]=handVal(vs),pair=vs.length===2&&vs[0]===vs[1]&&canSplitNow()&&vs[0]!==5;
+ const c=pair?'pair:'+vs[0]:s===0?'hard:'+t:null,ix=c?idxAns(c,h.d,tc,availNow):null;
+ g.tc=tc;
+ if(ix&&g.r[ix.a]){g.ans=ix.a;g.dev=ix;if(g.first)h.ans=ix.a}
+ return g;
+}
+function gradeBase(){
  const h=round.h,hd=curHand(),vs=vals(hd.cs),free=R.fb&&!hd.base&&hd.fb>0; /* Free Bet: Gratis-Hand nach Split */
  if(firstMove()&&!h.sit){h.ans=stratFor(h);const e=evaluate(h);
   return{r:e.r,X:e.X,ans:h.ans,first:true,key:key(h),label:handName(h)+' gegen '+lbl(h.d)}}
@@ -367,10 +390,12 @@ function act(a){
  st.n++;
  if(ok){st.ok++;st.streak++;st.best=Math.max(st.best,st.streak)}else st.streak=0;
  if(g.key){if(ok)missRight(g.key,round.fromMiss&&round.moves.length===1);else missWrong(g.key)}
+ if(g.dev)ccTick('dev',ok);
  markMiss();
  if(round.quick){quickAnswer(a,g,ok);return}
  save();stats();
- setNote(ok?`✓ ${N[a]} ist richtig`:`✕ ${N[a]} – besser wäre ${N[g.ans]}${g.free?' (Gratis-Hand: Verlust kostet nichts)':''}`,ok?'ok':'no');
+ const dv=g.dev&&g.dev.on?` (Abweichung bei TC ${tcTxt(g.tc)})`:g.dev&&!ok?` (Index-Hand, TC ${tcTxt(g.tc)})`:'';
+ setNote(ok?`✓ ${N[a]} ist richtig${dv}`:`✕ ${N[a]} – besser wäre ${N[g.ans]}${dv}${g.free?' (Gratis-Hand: Verlust kostet nichts)':''}`,ok?'ok':'no');
  const hd=curHand();
  if(a==='H'){hd.cs.push(draw());if(handVal(vals(hd.cs))[0]>=21)hd.done=true}
  else if(a==='S')hd.done=true;
@@ -394,6 +419,7 @@ function act(a){
 function newRound(){
  if(app!=='game'||phase!=='bet')return;
  if(!(bank.bal<MIN_BET||tableBet()))return;
+ if(CC()){ccNewRound();return}
  const shoe=makeShoe([]),c1=shoe.draw(),up=shoe.draw(),c2=shoe.draw(),hole=shoe.draw();
  const isBJ=c=>(up===11&&c===10)||(up===10&&c===11);
  const bet=tableBet();if(!balHist.length)pushHist(bank.bal);
@@ -422,7 +448,8 @@ function advance(){
 }
 async function dealerTurn(){
  phase='dealer';setStatus('Dealer deckt auf …');dockUI();
- const live=round.hands.some(h=>!h.sur&&handVal(vals(h.cs))[0]<=21);
+ if(round.cc){await ccBotsPlay('a');setStatus('Dealer deckt auf …')}
+ const live=round.hands.some(h=>!h.sur&&!h.bj&&handVal(vals(h.cs))[0]<=21)||(round.cc&&ccBotsLive());
  await wait(550);await revealHole();
  if(!round.dbj&&live)for(;;){
   const[t,s]=handVal(vals(round.dc));if(t>=17&&!(R.h17&&t===17&&s>0)){setStatus('Dealer steht auf '+t);break}
@@ -434,29 +461,33 @@ async function dealerTurn(){
  await wait(450);
  const dt=handVal(vals(round.dc))[0],p22=R.fb&&dt===22;let net=0;
  round.hands.forEach((hd,i)=>{const stake=hd.base+hd.extra,t=hd.tot=handVal(vals(hd.cs))[0];
-  hd.res=round.dbj?'dbj':hd.sur?'sur':t>21?'bust':p22?'p22':dt>21||t>dt?'win':t===dt?'push':'lose';
+  hd.res=hd.bj?(round.dbj?'push':'bj'):round.dbj?'dbj':hd.sur?'sur':t>21?'bust':p22?'p22':dt>21||t>dt?'win':t===dt?'push':'lose';
   /* Free Bet: Gratis-Einsätze werden beim Gewinn mit ausgezahlt, sonst nimmt sie der Dealer zurück.
      OBO: bei Dealer-Blackjack ohne Peek geht nur der Grundeinsatz der ersten Hand verloren */
-  const ret=hd.res==='win'?2*stake+freeOf(hd):hd.res==='push'||hd.res==='p22'?stake:hd.res==='sur'?hd.base/2:hd.res==='dbj'&&R.obo?stake-(i===0?hd.base:0):0;
+  const ret=hd.res==='bj'?hd.base*(1+R.bj):hd.res==='win'?2*stake+freeOf(hd):hd.res==='push'||hd.res==='p22'?stake:hd.res==='sur'?hd.base/2:hd.res==='dbj'&&R.obo?stake-(i===0?hd.base:0):0;
   hd.ret=ret;hd.net=ret-stake;bank.bal+=ret;net+=hd.net});
+ if(round.cc){ccBotsSettle();net+=ccInsSettle()}
  endRound(net);
 }
 /* Blackjack beim Austeilen (Spieler oder – mit Peek – Dealer): keine Entscheidung, sofort abrechnen */
 async function natural(){
- phase='dealer';setStatus(round.h.t==='bj'?'Blackjack! Dealer deckt auf …':'Dealer prüft auf Blackjack …');dockUI();
+ phase='dealer';setStatus(round.h&&round.h.t==='bj'?'Blackjack! Dealer deckt auf …':'Dealer prüft auf Blackjack …');dockUI();
  await wait(700);await revealHole();await wait(300);
+ if(round.cc)ccBotsSettle();
+ if(!round.hands.length){endRound(ccInsSettle());return}
  const hd=round.hands[0],pb=round.h.t==='bj';
  hd.tot=handVal(vals(hd.cs))[0];hd.res=pb?(round.dbj?'push':'bj'):'dbj';
  const ret=hd.res==='bj'?hd.base*(1+R.bj):hd.res==='push'?hd.base:0;
  hd.ret=ret;hd.net=ret-hd.base;bank.bal+=ret;
- endRound(hd.net);
+ endRound(hd.net+(round.cc?ccInsSettle():0));
 }
 function endRound(net){
  bank.bal=Math.round(bank.bal*100)/100;phase='bet';saveBank();bankUI();
  if(round.bet){flashDelta(net);pushHist(bank.bal)}
  const hs=round.hands,bj=hs.some(h=>h.res==='bj'),dbj=hs.every(h=>h.res==='dbj'),bust=hs.every(h=>h.res==='bust');
- const amt=round.bet?smoney(net):'';
- if(bj){showBanner('bj','Blackjack!',amt);snd('bj')}
+ const amt=round.bet||net?smoney(net):'';
+ if(round.out){showBanner('push','Ausgesetzt',net?amt:'Dealer: '+dealerTxt());snd('push')}
+ else if(bj){showBanner('bj','Blackjack!',amt);snd('bj')}
  else if(dbj){showBanner('lose','Dealer-Blackjack',amt);snd('lose')}
  else if(net>0||(!round.bet&&hs.some(h=>h.res==='win'))){showBanner('win',hs.length>1?'Gewonnen (gesamt)':'Gewonnen',amt);snd('win')}
  else if(net<0||(!round.bet&&hs.some(h=>h.res==='lose'||h.res==='bust'))){showBanner('lose',bust?'Überkauft':hs.every(h=>h.res==='sur')?'Aufgegeben':'Verloren',amt);snd('lose')}
@@ -464,12 +495,14 @@ function endRound(net){
  if(round.bet&&hs.some(h=>h.ret>0))snd('chip',.35);
  renderTable();feedback();lockUI();dockUI();chartUI();
  if(round.moves.length)hl(round.h);
+ if(round.cc)ccEndRound(net);
 }
 
 /* ---- Quick Training ---- */
 let sess={n:0,ok:0,t:0,tn:0,streak:0},qTimer=0;
 const secs=ms=>(ms/1000).toFixed(1).replace('.',',')+' s';
 function genHand(){
+ if(qv==='count'&&pick==='all'){const x=ccQuickHand();if(x)return x}
  const m=pick==='hard'||pick==='soft'||pick==='pair'?pick:['hard','hard','soft','pair'][rnd(0,3)];
  const h=m==='hard'?mkHard():m==='soft'?mkSoft():mkPair();h.d=UP[rnd(0,9)];return h;
 }
@@ -484,10 +517,12 @@ function quickNew(h0){
   }else if(pick==='all'&&due.length&&Math.random()<.4){h=fromKey(due[rnd(0,due.length-1)].k);fromMiss=true}
   else h=genHand();
  }
+ if(qv==='count'&&h.tc===undefined)h.tc=ccQuickTC(h);
+ $('tcChip').hidden=qv!=='count';if(qv==='count')$('tcChip').innerHTML=`True Count <b>${tcTxt(h.tc)}</b>`;
  const ex=[...h.c,h.d],isBJ=c=>(h.d===11&&c===10)||(h.d===10&&c===11),shoe=makeShoe(ex);
  let hole=shoe.draw();while(isBJ(hole)){shoe.put(hole);hole=shoe.draw()}
  round={h,quick:true,fromMiss,shoe,dc:[mkCard(h.d),mkCard(hole)],hands:[{cs:h.c.map(mkCard),base:0,extra:0}],
-  act:0,moves:[],split:false,aces:false,holeUp:false,t0:performance.now()};
+  act:0,moves:[],split:false,aces:false,holeUp:false,t0:performance.now(),tc:h.tc};
  phase='play';
  setFb('');$('sumbar').hidden=true;
  setNote(fromMiss?'Aus deinen Fehlern':info);hl(null);renderTable();dockUI();
@@ -502,14 +537,14 @@ function quickAnswer(a,g,ok){
  if(ok){snd('ok');setNote(`✓ ${N[a]} · ${secs(dt)}`,'ok');dockUI();qTimer=setTimeout(()=>{if(app==='quick'&&round===r)quickNew()},RM()?150:450);return}
  snd('no');setNote(`✕ ${N[a]} – richtig ist ${N[g.ans]}`,'no');
  const h=r.h;h.ans=g.ans;
- const w=why(h,g.X,g.r);
+ const w=g.dev?devWhy(g.dev,g.tc):why(h,g.X,g.r);
  const tip=h.sit?`Mit mehr als zwei Karten gibt es kein Verdoppeln${R.sur?' und kein Aufgeben':''} – es bleibt Hit oder Stand.`:w.tip;
- const gap=((g.r[g.ans].ev-g.r[a].ev)*100).toFixed(1).replace('.',',')+' $';
+ const d=g.r[g.ans].ev-g.r[a].ev,gap=(d*100).toFixed(1).replace('.',',')+' $';
  /* ausführliche Erklärung (eingeklappt im Fenster „Erklärung“, am Desktop rechts) */
- setFb(`<div class="fbh"><span class="ic" aria-hidden="true">✕</span><div><span class="vd">Richtig wäre ${N[g.ans]}</span><span class="ctx">${sitName(h)} gegen Dealer ${lbl(h.d)} · du: ${N[a]}</span></div></div><p class="ex">${w.ex}</p><p class="tip">${tip}</p>${evHTML(h,a,g.r,g.X)}`,'no');
+ setFb(`<div class="fbh"><span class="ic" aria-hidden="true">✕</span><div><span class="vd">Richtig wäre ${N[g.ans]}</span><span class="ctx">${sitName(h)} gegen Dealer ${lbl(h.d)}${g.tc!==undefined?' · TC '+tcTxt(g.tc):''} · du: ${N[a]}</span></div></div><p class="ex">${w.ex}</p><p class="tip">${tip}</p>${evHTML(h,a,g.r,g.X)}`,'no');
  /* Kurzfassung über „Weiter“ */
  const sb=$('sumbar');sb.className='sumbar qx';
- sb.innerHTML=`<div class="qt"><b>✕ Richtig: ${N[g.ans]}</b></div><p>${N[g.ans]} bringt hier im Schnitt <b>${gap}</b> pro 100 $ mehr als ${N[a]}.</p><p class="mk"><strong>Merksatz:</strong> ${tip}</p><div class="qb"><button type="button" class="det" data-open="fb">Erklärung</button><button type="button" class="nx" data-next>Weiter <kbd>Leertaste</kbd></button></div>`;
+ sb.innerHTML=`<div class="qt"><b>✕ Richtig: ${N[g.ans]}</b></div><p>${d>0.0005?`${N[g.ans]} bringt hier im Schnitt <b>${gap}</b> pro 100 $ mehr als ${N[a]}.`:`Laut Hi-Lo-Index bei TC ${tcTxt(g.tc)} ${N[g.ans]} – der Count ist nur eine Schätzung, beide Züge liegen hier sehr nah beieinander.`}</p><p class="mk"><strong>Merksatz:</strong> ${tip}</p><div class="qb"><button type="button" class="det" data-open="fb">Erklärung</button><button type="button" class="nx" data-next>Weiter <kbd>Leertaste</kbd></button></div>`;
  dockUI();
 }
 function quickHUD(){
@@ -537,6 +572,7 @@ function outcomeHTML(){
  const fIn=r.hands.reduce((a,h)=>a+freeOf(h),0);
  if(B&&fIn){const fWon=r.hands.reduce((a,h)=>a+(h.res==='win'?freeOf(h):0),0);
   small+=` Gratis-Einsätze: ${money(fIn)} – davon ${fWon?money(fWon)+' als Gewinn ausgezahlt':'nichts gewonnen'}, gekostet haben sie dich nichts.`}
+ if(r.cc)small+=ccOutTxt(r);
  if(r.hands.some(h=>h.res==='p22'))small+=' Der Dealer hatte 22 – bei Free Bet ist das Push statt Gewinn.';
  if(B&&r.moves.length&&!ok&&net>0)small+=' Glück gehabt – trotz Fehler gewonnen. Auf Dauer kosten solche Züge aber Geld.';
  else if(B&&r.moves.length&&ok&&net<0)small+=' Pech – richtig gespielt, aber die Karten waren dagegen. Auf lange Sicht zahlt sich richtiges Spiel aus.';
@@ -546,6 +582,9 @@ function feedback(){
  const r=round,mv=r.moves,sb=$('sumbar'),net=r.hands.reduce((a,h)=>a+h.net,0);
  const money_=r.bet?` · <b class="${net>0?'pos':net<0?'neg':''}">${smoney(net)}</b>`:'';
  sb.className='sumbar';
+ if(r.out){const ok=r.betChk&&r.betChk.ok;
+  setFb(`<div class="fbh"><span class="ic" aria-hidden="true">${ok?'✓':'✕'}</span><div><span class="vd">Runde ausgesetzt</span><span class="ctx">Dealer: ${dealerTxt()}</span></div></div><p class="outc">Du hast diese Runde nur zugeschaut.<small>${ccOutTxt(r)}</small></p>`,ok?'ok':'no');
+  sb.innerHTML=`<span class="ic ${ok?'ok':'no'}" aria-hidden="true">${ok?'✓':'✕'}</span><span class="sm"><b>Ausgesetzt</b><small>TC ${tcTxt(r.betChk.tc)}</small></span><button type="button" class="det" data-open="fb">Details</button>`;return}
  if(!mv.length){
   const hd=r.hands[0],t=hd.res==='bj'?'Blackjack!':hd.res==='push'?'Blackjack – aber der Dealer auch':'Dealer hat Blackjack';
   setFb(`<div class="fbh"><span class="ic" aria-hidden="true">${hd.res==='dbj'?'!':'★'}</span><div><span class="vd">${t}</span><span class="ctx">Keine Entscheidung nötig${hd.res==='dbj'?' – der Dealer hat nachgesehen':''}</span></div></div>${outcomeHTML()}`,hd.res==='dbj'?'no':'ok');
@@ -555,8 +594,8 @@ function feedback(){
  const first=mv[0],wrong=mv.filter(m=>!m.ok),ok=!wrong.length;
  const gap=m=>((m.r[m.ans].ev-m.r[m.a].ev)*100).toFixed(1).replace('.',',')+' $';
  const title=ok?'Richtig gespielt!':!first.ok?'Falsch – richtig ist '+N[first.ans]:(wrong.length===1?'Ein Fehler':wrong.length+' Fehler')+' bei den weiteren Zügen';
- const list=mv.length>1?`<div class="dlist"><h3>Deine Züge</h3>${mv.map(m=>`<p class="${m.ok?'ok':'no'}"><b aria-hidden="true">${m.ok?'✓':'✕'}</b><span>${m.label}: ${N[m.a]}${m.ok?'':` – richtig: <strong>${N[m.ans]}</strong> <small>(kostet im Schnitt ${gap(m)} pro 100 $)</small>`}</span></p>`).join('')}</div>`:'';
- const w=why(r.h,first.X,first.r);
+ const list=mv.length>1?`<div class="dlist"><h3>Deine Züge</h3>${mv.map(m=>`<p class="${m.ok?'ok':'no'}"><b aria-hidden="true">${m.ok?'✓':'✕'}</b><span>${m.label}: ${N[m.a]}${m.dev&&m.dev.on?' <em class="dvt">Abweichung</em>':''}${m.ok?'':` – richtig: <strong>${N[m.ans]}</strong> <small>(kostet im Schnitt ${gap(m)} pro 100 $)</small>`}</span></p>`).join('')}</div>`:'';
+ const w=first.dev?devWhy(first.dev,first.tc):why(r.h,first.X,first.r);
  setFb(`<div class="fbh"><span class="ic" aria-hidden="true">${ok?'✓':'✕'}</span><div><span class="vd">${title}</span><span class="ctx">${handName(r.h)} gegen Dealer ${lbl(r.h.d)} · du: ${mv.map(m=>N[m.a]).join(', ')}</span></div></div>${outcomeHTML()}${list}${mv.length>1?`<h3 class="fsub">Erster Zug: ${first.label}</h3>`:''}<p class="ex">${w.ex}</p><p class="tip">${w.tip}</p>${evHTML(r.h,first.a,first.r,first.X)}`,ok?'ok':'no');
  const res=r.hands.length===1?(r.hands[0].res==='sur'?'Aufgegeben':RES[r.hands[0].res]):r.hands.length+' Hände';
  sb.innerHTML=`<span class="ic ${ok?'ok':'no'}" aria-hidden="true">${ok?'✓':'✕'}</span><span class="sm"><b>${title}</b><small>${res}${money_}</small></span><button type="button" class="det" data-open="fb">Details</button>`;
@@ -581,6 +620,7 @@ function stats(){
  $('sBest').textContent=st.best;
  $('sQt').textContent=st.qn?secs(st.qt/st.qn):'–';
  $('sMiss').textContent=st.miss.length;
+ ccStatsUI();
 }
 function chartUI(){
  const el=$('balChart'),h=balHist;
@@ -600,13 +640,15 @@ function chartUI(){
 let tv='classic';
 const withRules=(rules,fn)=>{const R0=R;R=rules;try{return fn()}finally{R=R0}};
 function table(){
- const v=tv,fr=v==='free',c=v===curVar()?{s:STRAT,f:FSTRAT}:rulesCalc(RS[v]),S=c.s;
+ const v=tv,fr=v==='free',cv=v==='count',c=v===curVar()?{s:STRAT,f:FSTRAT}:rulesCalc(RS[v]),S=c.s;
+ /* Card Counting: Index je Feld (mit den Regeln und der Tabelle der Counting-Variante) */
+ const inCC=fn=>withRules(RS.count,()=>{const S0=STRAT;STRAT=S;try{return fn()}finally{STRAT=S0}});
  const B=fr?rulesCalc(Object.assign({},RS.free,{fb:false}),true).s:null;
  const code={H:'H',S:'S',D:'D',P:'Sp',R:'Su'};
  const head='<tr><th></th>'+UP.map(d=>`<th>${lbl(d)}</th>`).join('')+'</tr>';
  const row=(id,name,c,M,base,click=true)=>`<tr><th>${name}</th>`+UP.map(d=>{const a=M[c+':'+d],b=base&&base[c+':'+d],df=b&&b!==a;
-  const nm=c.startsWith('hard:7')?'Harte 5 bis 7':name;
-  return`<td class="${a}${df?' df':''}" id="${id}-${d}"${click?` data-c="${c}" data-d="${d}" tabindex="0" role="button"`:''} aria-label="${nm} gegen ${lbl(d)}: ${N[a]}${df?' (anders als '+(base===B?'klassisch':'mit echtem Einsatz')+': '+N[b]+')':''}${click?' – üben':''}">${code[a]}</td>`}).join('')+'</tr>';
+  const nm=c.startsWith('hard:7')?'Harte 5 bis 7':name,ix=cv&&click?inCC(()=>ccIdxCell(c,d)):null;
+  return`<td class="${a}${df?' df':''}${ix?' ix':''}" id="${id}-${d}"${click?` data-c="${c}" data-d="${d}" tabindex="0" role="button"`:''} aria-label="${nm} gegen ${lbl(d)}: ${N[a]}${df?' (anders als '+(base===B?'klassisch':'mit echtem Einsatz')+': '+N[b]+')':''}${ix?`; ab True Count ${tcTxt(ix.i)}: ${N[ix.e.a]}`:''}${click?' – üben':''}">${code[a]}${ix?`<i class="ixn">${tcTxt(ix.i).replace('±','')}</i>`:''}</td>`}).join('')+'</tr>';
  const sep=t=>`<tr class="sep"><th colspan="11">${t}</th></tr>`;
  let h='<thead>'+head+'</thead><tbody>'+sep('Harte Hände');
  h+=row('hard-low','5–7','hard:7',S,B);
@@ -618,9 +660,11 @@ function table(){
   for(let x=6;x<=9;x++)h+=row('fs-'+x,'A,'+x,'soft:'+x,c.f,S,false)}
  $('tbl').innerHTML=h+'</tbody>';
  $('tvar').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));
- $('tnote').textContent=(fr?`Gratis: Double auf harte ${RS.free.fdbl==='10-11'?'10–11':'9–11'} und Split außer 10er. Eine 22 des Dealers ist Push.`+' Felder mit Ecke spielst du anders als klassisch. ':'Spalten = Dealer-Karte. ')
-  +'Berechnet für deine Tischregeln. Tippe auf ein Feld, um die Hand im Quick Training zu üben.';
- $('legR').hidden=!RS[v].sur;$('legDf').hidden=!fr;
+ $('tnote').textContent=(fr?`Gratis: Double auf harte ${RS.free.fdbl==='10-11'?'10–11':'9–11'} und Split außer 10er. Eine 22 des Dealers ist Push.`+' Felder mit Ecke spielst du anders als klassisch. ':cv?'Basic Strategy für deine Counting-Regeln. Die kleine Zahl ist der Index: ab diesem True Count spielst du die andere Aktion (Liste unten). ':'Spalten = Dealer-Karte. ')
+  +'Berechnet für deine Tischregeln. Tippe auf ein Feld, um die Hand im Quick Training zu üben'+(cv?' – mit passendem True Count.':'.');
+ $('insNote').innerHTML=cv?`<b>Versicherung und Even Money:</b> erst ab True Count +${INS_IDX}.`:'<b>Versicherung und Even Money:</b> nimmst du nie – sie kosten auf Dauer Geld.';
+ $('ixList').innerHTML=cv?inCC(ccIdxList):'';
+ $('legR').hidden=!RS[v].sur;$('legDf').hidden=!fr;$('legIx').hidden=!cv;
  markMiss();
 }
 const cellId=(t,n)=>t==='hard'?(n<8?'hard-low':'hard-'+Math.min(17,n)):t==='soft'?'soft-'+n:'pair-'+n;
@@ -639,6 +683,7 @@ function markMiss(){
 const hePct=v=>Math.abs(v*100).toFixed(2).replace('.',',')+' %';
 function heLevel(v){v*=100;return v<0?['g','Vorteil für dich']:v<0.5?['g','sehr gut']:v<1?['y','ordentlich']:v<2?['o','schlecht']:['r','sehr schlecht']}
 function heUI(){
+ if(CC()){ccHUD();return}
  const[lv]=heLevel(HE),lb=HE<0?'Spielervorteil':'Hausvorteil',pl=$('placard');
  pl.className='placard g-only lv-'+lv;
  $('heLbl').textContent=lb;
@@ -697,13 +742,14 @@ function calcDeltas(){
  setTimeout(step,0);
 }
 function rulesUI(){
- $('t-rules').textContent='Tischregeln · '+(R.fb?'Free Bet':'Klassisch');
+ $('t-rules').textContent='Tischregeln · '+(R.fb?'Free Bet':curVar()==='count'?'Card Counting':'Klassisch');
  $('rsum').textContent=rulesSum();
  const seg=g=>`<fieldset class="seg"><legend>${g.t}</legend><div>${g.o.map((o,i)=>`<button type="button" data-k="${g.k}" data-i="${i}" aria-pressed="${R[g.k]===o[0]}">${o[1]}<small data-k="${g.k}" data-i="${i}"></small></button>`).join('')}</div></fieldset>`;
  $('rulesForm').innerHTML=heHTML()
   +(R.fb?`<div class="fbfix"><h3>Immer so bei Free Bet</h3><ul><li><b>Split gratis</b> bei allen Paaren außer 10er, auch beim erneuten Splitten. 10er splittest du mit eigenem Geld.</li><li><b>Dealer 22 = Push</b> für alle Hände, die noch im Spiel sind. Dein Blackjack wird trotzdem ausgezahlt.</li><li>Der Dealer prüft auf Blackjack, Aufgeben gibt es nicht.</li></ul><button type="button" class="reset" data-fbintro>So funktioniert Free Bet</button></div>`:'')
   +`<div class="presets"><h3>Fertige Regelsätze</h3><div>${presets().map((p,i)=>`<button type="button" data-p="${i}" aria-pressed="${sameRules(p.r)}">${p.n}<small data-p="${i}">…</small></button>`).join('')}</div></div>`
   +RULE_GROUPS.map(([t,keys])=>{const gs=keys.map(k=>RULES.find(g=>g.k===k)).filter(g=>g&&ruleVisible(g));return gs.length?`<h3 class="rg">${t}</h3>`+gs.map(seg).join(''):''}).join('')
+  +(curVar()==='count'?ccRulesHTML():'')
   +`<p class="rnote">Strategietabelle, richtige Antworten, Hausvorteil und alle Wahrscheinlichkeiten werden aus diesen Regeln neu berechnet. Der Hausvorteil ist eine Näherung (die Ziehwahrscheinlichkeiten bleiben nach den ersten drei Karten fest). ${R.fb?'Gratis-Hände nach einem Split werden dabei für sich optimal gespielt. ':''}Die Regelsätze sind typische Beispiele – echte Tische weichen oft ab.</p><button type="button" class="reset" id="rdef">Standardregeln wiederherstellen</button>`;
  lockUI();
 }
@@ -712,8 +758,9 @@ const rulesLocked=()=>app==='game'&&phase!=='bet';
 function lockUI(){const l=rulesLocked();$('rulesForm').classList.toggle('locked',l);$('rlock').hidden=!l}
 function applyRules(){
  const v=curVar();RS[v]=R;
- try{localStorage.setItem(v==='free'?'bjrulesfb':'bjrules',JSON.stringify(R))}catch(e){}
+ try{localStorage.setItem(v==='free'?'bjrulesfb':v==='count'?'bjrulescc':'bjrules',JSON.stringify(R))}catch(e){}
  useVar();
+ if(v==='count')ccEdgeCalc();
  if(phase==='bet'||phase==='play'||phase==='shown'){renderTable();dockUI()}
 }
 
@@ -725,6 +772,7 @@ function openSheet(id){
  const s=$('sh-'+id);if(!s)return;
  openMenu(false);
  if(id==='stats')chartUI();
+ if(id==='cc')ccSheetUI();
  if(id==='table'&&tv!==curVar()){tv=curVar();table()}
  if(s.classList.contains('side')&&isDesk()){s.scrollIntoView({behavior:RM()?'auto':'smooth',block:'start'});s.classList.add('pulse');setTimeout(()=>s.classList.remove('pulse'),900);return}
  if(sheetOpen)closeSheet(true);
@@ -746,7 +794,8 @@ function modeUI(){
  document.body.dataset.app=app;
  document.body.dataset.v=curVar();
  const[t,sub]=appName();$('appName').textContent=t;$('appSub').textContent=sub;
- document.querySelectorAll('#menu [data-app]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.app===app&&(!b.dataset.v||b.dataset.v===vr))));
+ document.querySelectorAll('#menu [data-app]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.app==='count'?curVar()==='count'&&app!=='quick':b.dataset.app===app&&(!b.dataset.v||b.dataset.v===vr))));
+ document.querySelectorAll('#cvar button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.m==='drill')===(app==='count'))));
  document.querySelectorAll('#qvar button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===qv)));
  document.querySelectorAll('#picks button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===pick)));
  quickHUD();
@@ -761,13 +810,13 @@ function setApp(a,o={}){
  const nv=a==='game'&&o.v?o.v:vr;
  if(a===app&&nv===vr&&!o.h0&&!o.qv)return;
  if(app==='game'&&phase!=='bet'){setNote('Spiel erst die laufende Hand zu Ende.');return}
- clearTimeout(qTimer);hideBanner();closeSheet(true);
- app=a;vr=nv;if(o.qv)qv=o.qv;saveMode();modeUI();useVar();
+ clearTimeout(qTimer);clearTimeout(drTimer);hideBanner();closeSheet(true);
+ app=a;vr=nv;if(o.qv)qv=o.qv;if(a==='count')cm='drill';else if(a==='game'&&nv==='count')cm='table';saveMode();modeUI();useVar();
  setNote('');hl(null);$('sumbar').hidden=true;
  if(a==='game'){phase='bet';round=null;setFb('');renderTable()}
  else if(a==='quick')quickNew(o.h0);
- else{phase='idle';round=null;setFb('')}
- lockUI();dockUI();toTop();maybeFbIntro();
+ else{phase='idle';round=null;setFb('');ccDrillUI()}
+ lockUI();dockUI();toTop();maybeFbIntro();maybeCcIntro();
 }
 
 /* ---- Einführung beim ersten Öffnen (auch über das Menü) ---- */
@@ -775,7 +824,7 @@ const INTRO=[
  {ic:'<rect x="3" y="5" width="10" height="14" rx="2"/><rect x="11" y="4" width="10" height="14" rx="2" transform="rotate(8 16 11)"/>',t:'Willkommen am Tisch',
   p:'<p>Hier lernst du Blackjack nach der Basic Strategy – berechnet genau für die Tischregeln, die du einstellst. Gespielt wird nur mit Spielgeld.</p>'},
  {ic:'<path d="M4 7h16M4 12h16M4 17h16"/>',t:'Die Modi',
-  p:'<ul><li><b>Klassisches Blackjack</b> – echter Tisch mit Einsatz und Konto, der Dealer spielt aus.</li><li><b>Free Bet Blackjack</b> – Double auf 9–11 und Split gratis, dafür ist eine Dealer-22 nur Push. Mit eigener Strategietabelle.</li><li><b>Quick Training</b> – nur Entscheidungen, so viel Zeit wie du willst. Deine Fehler kommen gezielt wieder.</li><li><b>Card Counting</b> – kommt bald.</li></ul><p style="margin-top:10px">Umschalten kannst du oben links im Menü.</p>'},
+  p:'<ul><li><b>Klassisches Blackjack</b> – echter Tisch mit Einsatz und Konto, der Dealer spielt aus.</li><li><b>Free Bet Blackjack</b> – Double auf 9–11 und Split gratis, dafür ist eine Dealer-22 nur Push. Mit eigener Strategietabelle.</li><li><b>Quick Training</b> – nur Entscheidungen, so viel Zeit wie du willst. Deine Fehler kommen gezielt wieder.</li><li><b>Card Counting</b> – Karten zählen mit Hi-Lo: Zähl-Training und ein Tisch mit durchgehendem Schuh.</li></ul><p style="margin-top:10px">Umschalten kannst du oben links im Menü.</p>'},
  {ic:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>',t:'So spielst du',
   p:'<p>Tippe unten auf den Einsatz, um ihn zu ändern – er bleibt für die nächsten Hände liegen. Dann <b>Austeilen</b> und selbst entscheiden: Hit, Stand, Double, Split.</p><p>Jeder Zug wird sofort bewertet. Nach der Hand zeigt die Leiste unten, ob du richtig gespielt hast – unter <b>Details</b> steht die ganze Auswertung.</p>'},
  {ic:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/>',t:'Gut zu wissen',
@@ -809,18 +858,20 @@ function showIntro(set=INTRO,k='bjintro'){introSet=set;introKey=k;introI=0;intro
 /* Free-Bet-Erklärung einmal beim ersten Wechsel zu Free Bet */
 function maybeFbIntro(){if(curVar()==='free'&&$('intro').hidden&&!localStorage.getItem('bjfbintro'))showIntro(FB_INTRO,'bjfbintro')}
 /* „Neu“ im Menü, bis Free Bet einmal geöffnet wurde */
-function newUI(){const n=!localStorage.getItem('bjfbintro');$('fbNew').hidden=!n;$('menuBtn').classList.toggle('hasnew',n)}
-function closeIntro(go){$('intro').hidden=true;try{localStorage.setItem(introKey,'1');if(introKey==='bjintro')localStorage.setItem('bjnews1','1')}catch(e){}newUI();
- if(go===true&&introSet===NEWS){setApp('game',{v:'free'});return}if(introRet&&introRet.focus)introRet.focus({preventScroll:true})}
+function newUI(){const f=!localStorage.getItem('bjfbintro'),c=!localStorage.getItem('bjccintro');$('fbNew').hidden=!f;$('ccNew').hidden=!c;$('menuBtn').classList.toggle('hasnew',f||c)}
+function closeIntro(go){$('intro').hidden=true;try{localStorage.setItem(introKey,'1');if(introKey==='bjintro'){localStorage.setItem('bjnews1','1');localStorage.setItem('bjnews2','1')}}catch(e){}newUI();
+ if(go===true&&introSet===NEWS){setApp('game',{v:'free'});return}
+ if(go===true&&introSet===NEWS2){setApp('count');return}if(introRet&&introRet.focus)introRet.focus({preventScroll:true})}
 
 /* ---- Ereignisse ---- */
 $('menuBtn').onclick=e=>{e.stopPropagation();openMenu($('menu').hidden)};
 $('menu').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.app)setApp(b.dataset.app,{v:b.dataset.v});
+ if(b.dataset.app==='count')setApp(cm==='table'?'game':'count',{v:'count'});
+ else if(b.dataset.app)setApp(b.dataset.app,{v:b.dataset.v});
  else if(b.dataset.sheet)openSheet(b.dataset.sheet);
  else if(b.id==='sndBtn'){sndOn=!sndOn;try{localStorage.setItem('bjsound',sndOn?'1':'0')}catch(e){}sndUI();snd('chip')}
- else if(b.hasAttribute('data-intro'))showIntro(curVar()==='free'?FB_INTRO:INTRO,curVar()==='free'?'bjfbintro':'bjintro');
+ else if(b.hasAttribute('data-intro')){const v=curVar();showIntro(v==='free'?FB_INTRO:v==='count'?CC_INTRO:INTRO,v==='free'?'bjfbintro':v==='count'?'bjccintro':'bjintro')}
 });
 document.addEventListener('click',e=>{if(!$('menu').hidden&&!e.target.closest('#menu'))openMenu(false)});
 $('menu').addEventListener('keydown',e=>{
@@ -829,14 +880,14 @@ $('menu').addEventListener('keydown',e=>{
 });
 document.querySelectorAll('.sh-x').forEach(b=>b.onclick=()=>closeSheet());
 $('scrim').onclick=()=>closeSheet();
-$('countPh').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)setApp(b.dataset.go)});
-$('placard').onclick=()=>openSheet('rules');
+$('placard').onclick=()=>CC()?ccPlacard():openSheet('rules');
 $('statPl').onclick=()=>openSheet('stats');
 $('rulesForm').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.hasAttribute('data-fbintro')){closeSheet(true);showIntro(FB_INTRO,'bjfbintro');return}
  if(rulesLocked())return;
- if(b.id==='rdef'){R=Object.assign({},R.fb?DEF_FB:DEF);applyRules();return}
+ if(b.dataset.ck){ccSet(b.dataset.ck,b.dataset.i);return}
+ if(b.id==='rdef'){R=Object.assign({},R.fb?DEF_FB:curVar()==='count'?DEF_CC:DEF);applyRules();return}
  if(b.dataset.p!==undefined){R=Object.assign({},presets()[+b.dataset.p].r);applyRules();return}
  const g=RULES.find(x=>x.k===b.dataset.k);if(!g)return;
  R[g.k]=g.o[+b.dataset.i][0];applyRules();
@@ -866,6 +917,7 @@ $('reset').onclick=()=>{st={n:0,ok:0,streak:0,best:0,miss:[],qn:0,qt:0};balHist=
 $('introNext').onclick=()=>{if(introI<introSet.length-1){introI++;introUI();$('introNext').focus()}else closeIntro(true)};
 $('introSkip').onclick=()=>closeIntro();
 document.addEventListener('keydown',e=>{
+ if(ccKey(e))return;
  if(e.key==='Escape'){
   if(!$('intro').hidden){closeIntro();return}
   if(sheetOpen){closeSheet();return}
@@ -887,7 +939,4 @@ if(window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.s
 /* Offline-Fähigkeit (nur über http/https, nicht beim direkten Öffnen der Datei) */
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-modeUI();useVar();stats();bankUI();sndUI();setFb('');
-if(app==='quick')quickNew();else if(app==='count')phase='idle';
-renderTable();dockUI();
-newUI();if(!localStorage.getItem('bjintro'))showIntro();else if(!localStorage.getItem('bjnews1')&&!localStorage.getItem('bjfbintro'))showIntro(NEWS,'bjnews1');else maybeFbIntro();
+/* Start der App: am Ende von count.js (lädt nach dieser Datei) */

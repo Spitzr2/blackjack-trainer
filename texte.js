@@ -76,7 +76,7 @@ function evHTML(h,pick,r,X){
  let cost='';
  if(pick!==best)cost=`<p class="cost">Dein Zug kostet dich im Schnitt <b>${gap(r[best].ev-r[pick].ev)}</b> pro 100 $ Einsatz gegenüber ${N[best]}.</p>`;
  else{const sec=keys.filter(k=>k!==best).reduce((a,b)=>r[b].ev>r[a].ev?b:a);cost=`<p class="cost">Vorsprung vor der zweitbesten Option (${N[sec]}): <b>${gap(r[best].ev-r[sec].ev)}</b> pro 100 $ Einsatz.</p>`}
- if(best!==h.ans)cost+=`<p class="evnote">Hinweis: Bei genau diesen Karten liegt ${N[best]} um ${gap(r[best].ev-r[h.ans].ev)} vorn. Das hängt an den konkreten Karten, die schon aus dem Schuh sind – die Basic Strategy für ${handName(h)} gegen ${lbl(h.d)} bleibt trotzdem ${N[h.ans]}.</p>`;
+ if(best!==h.ans)cost+=`<p class="evnote">Hinweis: Bei genau diesen Karten liegt ${N[best]} um ${gap(r[best].ev-r[h.ans].ev)} vorn. Das hängt an den konkreten Karten, die schon aus dem Schuh sind – ${curVar()==='count'?`mit Hi-Lo spielst du trotzdem nach Index: ${N[h.ans]}. Der True Count ist nur eine Schätzung, genau gerechnet liegen beide Züge hier nah beieinander.`:`die Basic Strategy für ${handName(h)} gegen ${lbl(h.d)} bleibt trotzdem ${N[h.ans]}.`}</p>`;
  let bj='';
  if(h.d===11||h.d===10)bj=peeks(h.d)?` Der Dealer hat bereits nachgesehen und keinen Blackjack – die Werte gelten für diese Situation.`:`${R.peek==='ace'?' Bei deinen Regeln sieht der Dealer nur bei einem Ass nach, nicht bei einer Zehn.':''} Ohne Nachsehen hat der Dealer in ${pc(X.pBJ)} der Fälle Blackjack; dann verlierst du ${R.obo?'nur deinen Grundeinsatz – zusätzliche Einsätze für Double und Split bekommst du zurück':'alles, auch verdoppelte und gesplittete Einsätze'}. Das ist eingerechnet.`;
  return`<div class="ev"><h3>Alle Optionen im Vergleich (pro 100 $ Einsatz)</h3>${rows}${cost}<p class="evnote">Der Betrag rechts zeigt, was du mit dieser Option auf lange Sicht im Schnitt gewinnst oder verlierst – der faire Vergleich, weil Double und Split mehr Geld riskieren${R.fb?' (bei Free Bet zählt ein Gratis-Einsatz beim Gewinn mit, beim Verlust nicht)':''}. Der Balken zeigt, wie oft die Hand gewinnt (grün), unentschieden ausgeht (grau) oder verliert (rot)${h.t==='pair'?'; bei Split pro Hand':''}. Gerechnet mit deinen Tischregeln (${rulesSum()}).${bj}</p></div>`;
@@ -84,3 +84,20 @@ function evHTML(h,pick,r,X){
 
 
 const handName=h=>h.t==='hard'?'Harte '+h.tot:h.t==='soft'?'Soft '+(11+h.x):h.p===11?'Paar Asse':h.p===10?'Paar Zehner':'Paar '+h.p+'er';
+
+/* ---- Card Counting: Texte zu Abweichungen (Hi-Lo) ---- */
+const tcTxt=v=>(v>0?'+':v<0?'−':'±')+Math.abs(Math.round(v*10)/10).toString().replace('.',',');
+const idxName=e=>(e.c.startsWith('pair')?'Paar Zehner':'Harte '+e.c.split(':')[1])+' gegen '+lbl(e.d);
+/* Merksatz einer Abweichung, z. B. „12 gegen 3: ab TC +2 Stand, sonst Hit“ */
+const idxRule=e=>`${idxName(e)}: ab TC ${tcTxt(idxOf(e))} ${N[e.a]}, darunter ${N[e.b]}`;
+function devWhy(ix,tc){
+ const e=ix.e,i=idxOf(e),basic=STRAT[e.c+':'+e.d];
+ const why={S:'Bei hohem Count liegen viele Zehner und Asse im Schuh: Der Dealer überkauft sich öfter, und du überkaufst dich beim Ziehen leichter. Darum bleibst du stehen.',
+  H:'Bei niedrigem Count liegen viele kleine Karten im Schuh: Ziehen ist sicherer, und der Dealer kommt seltener ins Überkaufen. Darum ziehst du.',
+  D:'Bei hohem Count kommen öfter Zehner – genau die Karte, die du beim Verdoppeln brauchst. Darum lohnt sich der doppelte Einsatz.',
+  P:'Bei sehr hohem Count lohnt es sich, eine 20 zu teilen: Jede Zehn startet eine neue starke Hand gegen einen Dealer, der sich oft überkauft. Am echten Tisch fällt dieser Zug allerdings auf.',
+  R:'Bei hohem Count kommen viele Zehner – deine schwache Hand überkauft sich beim Ziehen fast sicher, und der Dealer kommt öfter auf 20. Aufgeben verliert hier weniger.'};
+ const now=`Der True Count ist gerade ${tcTxt(tc)}.`;
+ if(ix.on)return{ex:`${now} Das ist eine Abweichung von der Basic Strategy: ${idxName(e)} spielst du ab TC ${tcTxt(i)} mit ${N[e.a]}, darunter mit ${N[e.b]}. Normal wäre ${N[basic]}. ${why[ix.a]||''}`,tip:idxRule(e)+'.'};
+ return{ex:`${now} ${idxName(e)} gehört zu den Abweichungen (${idxRule(e)}). Beim jetzigen Count bleibt es bei der Basic Strategy: ${N[ix.a]}.`,tip:idxRule(e)+'.'};
+}
