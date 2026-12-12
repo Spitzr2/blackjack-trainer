@@ -424,3 +424,8 @@ td.df::before{content:'';position:absolute;top:0;left:0;border-style:solid;borde
 .tot.p22{background:#c98a0b;color:#fff;border-color:rgba(255,255,255,.4);flex-direction:column;line-height:1;display:flex;align-items:center;justify-content:center}
 .tot.p22 small{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .fbfix .reset{margin-top:10px;min-height:40px}
+/* Hinweis „Neu“ im Menü */
+.newb{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffd34d;color:#2a1c00;font:800 10px/15px Rubik,sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
+.newb[hidden]{display:none}
+.menubtn{position:relative}
+.menubtn.hasnew::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:#ffd34d;box-shadow:0 0 0 2px var(--bg,#0b2a1a)}

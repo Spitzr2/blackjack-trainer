@@ -792,18 +792,26 @@ const FB_INTRO=[
  {ic:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/>',t:'Die Strategie',
   p:'<ul><li>Nimm <b>jedes</b> Gratis-Double und jeden Gratis-Split.</li><li>Mit schwachen Händen (12–16) bleibst du seltener stehen – der Dealer-22 hilft dir nicht.</li><li>Die Strategietabelle hat einen Umschalter <b>Free Bet</b>. Felder mit weißer Ecke spielst du anders als klassisch.</li></ul>'}
 ];
+/* einmaliger Hinweis für bisherige Nutzer nach dem Update: neuer Modus */
+const NEWS=[{ic:'<circle cx="12" cy="12" r="8.5"/><path d="M9 8.5h6M9 8.5v7M9 12h4.5"/>',t:'Neu: Free Bet Blackjack',
+ p:'<p>Es gibt einen neuen Modus! Bei Free Bet bekommst du <b>Double</b> auf harte 9–11 und <b>Split</b> (außer 10er) <b>gratis</b> – dafür ist eine Dealer-22 nur Push.</p><p>Mit eigener Strategietabelle, eigenen Tischregeln und Hausvorteil. Du findest ihn jederzeit im Menü oben links.</p>',
+ next:'Ausprobieren',skip:'Später'}];
 let introI=0,introRet=null,introSet=INTRO,introKey='bjintro';
 function introUI(){
  const INTRO=introSet,s=INTRO[introI];
  $('introBody').innerHTML=`<div class="islide"><div class="iic"><svg viewBox="0 0 24 24" aria-hidden="true">${s.ic}</svg></div><h2 id="introT">${s.t}</h2>${typeof s.p==='function'?s.p():s.p}</div>`;
  $('introDots').innerHTML=INTRO.map((_,i)=>`<i class="${i===introI?'on':''}"></i>`).join('');
- $('introNext').textContent=introI===INTRO.length-1?'Los geht’s':'Weiter';
- $('introSkip').hidden=introI===INTRO.length-1;
+ $('introNext').textContent=s.next||(introI===INTRO.length-1?'Los geht’s':'Weiter');
+ $('introSkip').textContent=s.skip||'Überspringen';
+ $('introSkip').hidden=introI===INTRO.length-1&&!s.skip;
 }
 function showIntro(set=INTRO,k='bjintro'){introSet=set;introKey=k;introI=0;introRet=document.activeElement;openMenu(false);introUI();$('intro').hidden=false;$('introNext').focus()}
 /* Free-Bet-Erklärung einmal beim ersten Wechsel zu Free Bet */
 function maybeFbIntro(){if(curVar()==='free'&&$('intro').hidden&&!localStorage.getItem('bjfbintro'))showIntro(FB_INTRO,'bjfbintro')}
-function closeIntro(){$('intro').hidden=true;try{localStorage.setItem(introKey,'1')}catch(e){}if(introRet&&introRet.focus)introRet.focus({preventScroll:true})}
+/* „Neu“ im Menü, bis Free Bet einmal geöffnet wurde */
+function newUI(){const n=!localStorage.getItem('bjfbintro');$('fbNew').hidden=!n;$('menuBtn').classList.toggle('hasnew',n)}
+function closeIntro(go){$('intro').hidden=true;try{localStorage.setItem(introKey,'1');if(introKey==='bjintro')localStorage.setItem('bjnews1','1')}catch(e){}newUI();
+ if(go===true&&introSet===NEWS){setApp('game',{v:'free'});return}if(introRet&&introRet.focus)introRet.focus({preventScroll:true})}
 
 /* ---- Ereignisse ---- */
 $('menuBtn').onclick=e=>{e.stopPropagation();openMenu($('menu').hidden)};
@@ -855,8 +863,8 @@ $('betDbl').onclick=()=>setBet(bank.bet*2);
 $('betUndo').onclick=()=>{if(app!=='game'||phase!=='bet'||!betHist.length)return;bank.bet=betHist.pop();saveBank();snd('chip');betUI(true)};
 $('refill').onclick=$('refill2').onclick=refill;
 $('reset').onclick=()=>{st={n:0,ok:0,streak:0,best:0,miss:[],qn:0,qt:0};balHist=[bank.bal];try{localStorage.setItem('bjhist',JSON.stringify(balHist))}catch(e){}save();stats();quickHUD();markMiss();chartUI()};
-$('introNext').onclick=()=>{if(introI<introSet.length-1){introI++;introUI();$('introNext').focus()}else closeIntro()};
-$('introSkip').onclick=closeIntro;
+$('introNext').onclick=()=>{if(introI<introSet.length-1){introI++;introUI();$('introNext').focus()}else closeIntro(true)};
+$('introSkip').onclick=()=>closeIntro();
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(!$('intro').hidden){closeIntro();return}
@@ -882,4 +890,4 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
 modeUI();useVar();stats();bankUI();sndUI();setFb('');
 if(app==='quick')quickNew();else if(app==='count')phase='idle';
 renderTable();dockUI();
-if(!localStorage.getItem('bjintro'))showIntro();else maybeFbIntro();
+newUI();if(!localStorage.getItem('bjintro'))showIntro();else if(!localStorage.getItem('bjnews1')&&!localStorage.getItem('bjfbintro'))showIntro(NEWS,'bjnews1');else maybeFbIntro();
