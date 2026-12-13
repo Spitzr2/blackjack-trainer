@@ -1,7 +1,7 @@
 {
   "name": "Blackjack Strategie-Trainer",
   "short_name": "BJ Trainer",
-  "description": "Blackjack Basic Strategy lernen: Spiel mit Einsatz, Quick Training und Strategietabelle.",
+  "description": "Blackjack lernen von Level 1 bis 100: Basic Strategy, Free Bet und Card Counting – mit Lernpfad, Quick Training, Tisch mit Einsatz und Strategietabelle. Nur Spielgeld.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

@@ -36,18 +36,19 @@ function mkSit(t,v){
  }
  return t==='soft'?{t,x:v,c:[11,v],sit:true}:mkHardTotal(v);
 }
-const APPS=['game','quick','count'],PICKS=['all','hard','soft','pair','miss'];
+const APPS=['game','quick','count','learn'],PICKS=['all','hard','soft','pair','miss'];
 const VARS=['classic','free','count'],VAR_NAME={classic:'Klassisch',free:'Free Bet',count:'Counting'};
 const APP_NAME={quick:'Quick Training',count:'Card Counting'};
 let app='game',pick='all',vr='classic',qv='classic',cm='drill',phase='bet',round=null,nd=0;
+let LX=null; /* laufende Lektion aus dem Lernpfad (lern.js), sonst null */
 try{const s=JSON.parse(localStorage.getItem('bjmode'));if(s){if(APPS.includes(s.app))app=s.app;if(PICKS.includes(s.pick))pick=s.pick;
  if(VARS.includes(s.vr))vr=s.vr;if(VARS.includes(s.qv))qv=s.qv;if(s.cm==='table')cm='table'}}catch(e){}
 /* cm = zuletzt genutzter Teil von Card Counting ('drill' = Zähl-Training, 'table' = am Tisch) */
-const saveMode=()=>{try{localStorage.setItem('bjmode',JSON.stringify({app,pick,vr,qv,cm}))}catch(e){}};
+const saveMode=()=>{if(LX)return;try{localStorage.setItem('bjmode',JSON.stringify({app,pick,vr,qv,cm}))}catch(e){}};
 /* Titel oben links (kurz, passt aufs Handy) und Unterzeile */
-const appName=()=>app==='game'?(vr==='count'?['Card Counting','Am Tisch · Hi-Lo']:[vr==='free'?'Free Bet':'Klassisch','Blackjack-Tisch']):app==='quick'?['Quick Training','Strategie: '+VAR_NAME[qv]]:[APP_NAME[app],'Zähl-Training · Hi-Lo'];
+const appName=()=>app==='learn'?['Lernpfad',lvSub()]:app==='game'?(vr==='count'?['Card Counting','Am Tisch · Hi-Lo']:[vr==='free'?'Free Bet':'Klassisch','Blackjack-Tisch']):app==='quick'?['Quick Training','Strategie: '+VAR_NAME[qv]]:[APP_NAME[app],'Zähl-Training · Hi-Lo'];
 /* aktive Variante: Spiel → vr, Quick Training → qv, Zähl-Training → count */
-const curVar=()=>app==='quick'?qv:app==='game'?vr:'count';
+const curVar=()=>app==='quick'?qv:app==='game'?vr:app==='learn'?'classic':'count';
 const CC=()=>app==='game'&&vr==='count'; /* Tisch mit Card Counting */
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isDesk=()=>matchMedia('(min-width:1000px)').matches;
@@ -391,7 +392,7 @@ function act(a){
  if(ok){st.ok++;st.streak++;st.best=Math.max(st.best,st.streak)}else st.streak=0;
  if(g.key){if(ok)missRight(g.key,round.fromMiss&&round.moves.length===1);else missWrong(g.key)}
  if(g.dev)ccTick('dev',ok);
- markMiss();
+ markMiss();lxMove(ok,g,a);
  if(round.quick){quickAnswer(a,g,ok);return}
  save();stats();
  const dv=g.dev&&g.dev.on?` (Abweichung bei TC ${tcTxt(g.tc)})`:g.dev&&!ok?` (Index-Hand, TC ${tcTxt(g.tc)})`:'';
@@ -417,7 +418,7 @@ function act(a){
 /* ---- Spiel: Runde ---- */
 /* Neue Runde: Einsatz vom Konto, Karten echt aus einem frisch gemischten Schuh */
 function newRound(){
- if(app!=='game'||phase!=='bet')return;
+ if(app!=='game'||phase!=='bet'||(LX&&LX.cur&&LX.cur.ending))return; /* Lektion fertig: Auswertung kommt gleich */
  if(!(bank.bal<MIN_BET||tableBet()))return;
  if(CC()){ccNewRound();return}
  const shoe=makeShoe([]),c1=shoe.draw(),up=shoe.draw(),c2=shoe.draw(),hole=shoe.draw();
@@ -496,6 +497,7 @@ function endRound(net){
  renderTable();feedback();lockUI();dockUI();chartUI();
  if(round.moves.length)hl(round.h);
  if(round.cc)ccEndRound(net);
+ lxRound();
 }
 
 /* ---- Quick Training ---- */
@@ -509,7 +511,8 @@ function genHand(){
 /* nächste Frage; h0 = feste Hand (aus der Strategietabelle) */
 function quickNew(h0){
  clearTimeout(qTimer);
- let h=h0,fromMiss=false,info=h0?'Aus der Strategietabelle gewählt':'';
+ if(!h0&&LX&&lxQuickDone())return; /* Lektion: genug Hände oder zu viele Fehler */
+ let h=h0||(LX?lxHand():null),fromMiss=false,info=h0?'Aus der Strategietabelle gewählt':'';
  if(!h){const due=dueMiss();
   if(pick==='miss'){
    if(due.length){h=fromKey(due.sort((a,b)=>a.due-b.due)[0].k);fromMiss=true}
@@ -718,6 +721,22 @@ function rulesCalc(rules,noF){
  return c;
 }
 let FSTRAT=null;
+/* ---- Rechnen im Hintergrund (worker.js) ----
+   Hausvorteil der Regel-Knöpfe und genauer Vorteil am Count-Tisch laufen im Worker, damit Animationen nicht ruckeln.
+   Ohne Worker (Datei per Doppelklick geöffnet) wird dasselbe kurz verzögert im Hauptthread gerechnet. */
+let calcW=null,calcN=0;const calcCb={};
+function calcMain(m){
+ return withRules(m.rules,()=>{const S0=STRAT;try{
+  if(m.job==='rules'){buildStrat();return{s:STRAT,he:houseEdge()}}
+  STRAT=m.strat;return withComp(m.comp,()=>({basic:-houseEdge(),idx:-houseEdge({tc:m.tc}),best:-houseEdge({best:true})}))
+ }finally{STRAT=S0}});
+}
+function calcFail(){calcW=null;for(const id in calcCb){const f=calcCb[id];delete calcCb[id];f(null)}}
+try{if(window.Worker&&location.protocol.startsWith('http')){calcW=new Worker('worker.js');
+ calcW.onmessage=e=>{const f=calcCb[e.data.id];delete calcCb[e.data.id];if(f)f(e.data.res)};calcW.onerror=calcFail}}catch(e){calcW=null}
+function calcBg(m){return new Promise(res=>{
+ if(calcW){const id=++calcN;calcCb[id]=r=>res(r||calcMain(m));calcW.postMessage(Object.assign({id},m));return}
+ setTimeout(()=>{try{res(calcMain(m))}catch(e){res(null)}},0)})}
 /* aktive Variante übernehmen: Regeln, Tabelle, Hausvorteil, Filz */
 function useVar(){
  const v=curVar();R=RS[v];const c=rulesCalc(R);STRAT=c.s;HE=c.he;FSTRAT=c.f;tv=v;
@@ -731,8 +750,9 @@ function calcDeltas(){
  for(const g of RULES){if(!ruleVisible(g))continue;g.o.forEach((o,i)=>{if(o[0]!==base[g.k])todo.push([g.k,i,o[0]])})}
  const step=()=>{
   if(job!==dJob||!todo.length)return;
-  const[k,i,v]=todo.shift();let he;
-  he=rulesCalc(k==='p'?v:Object.assign({},base,{[k]:v}),true).he;
+  const[k,i,v]=todo.shift(),rules=k==='p'?v:Object.assign({},base,{[k]:v}),ck=JSON.stringify(rules);
+  if(!SCACHE[ck]){calcBg({job:'rules',rules}).then(r=>{if(r&&!r.err&&!SCACHE[ck])SCACHE[ck]={s:r.s,he:r.he,f:null};todo.unshift([k,i,v]);step()});return}
+  const he=SCACHE[ck].he;
   if(k==='p'){const el=document.querySelector(`#rulesForm small[data-p="${i}"]`);if(el)el.textContent=(he<0?'Vorteil ':'Hausvorteil ')+hePct(he)}
   else{const el=document.querySelector(`#rulesForm small[data-k="${k}"][data-i="${i}"]`);
    if(el){const d=(he-HE)*100,a=Math.abs(d).toFixed(2).replace('.',',');
@@ -754,7 +774,7 @@ function rulesUI(){
  lockUI();
 }
 /* während einer Spiel-Hand sind die Regeln gesperrt */
-const rulesLocked=()=>app==='game'&&phase!=='bet';
+const rulesLocked=()=>(app==='game'&&phase!=='bet')||!!LX; /* im Lernpfad gelten feste Regeln */
 function lockUI(){const l=rulesLocked();$('rulesForm').classList.toggle('locked',l);$('rlock').hidden=!l}
 function applyRules(){
  const v=curVar();RS[v]=R;
@@ -773,6 +793,7 @@ function openSheet(id){
  openMenu(false);
  if(id==='stats')chartUI();
  if(id==='cc')ccSheetUI();
+ if(id==='prof')profUI();
  if(id==='table'&&tv!==curVar()){tv=curVar();table()}
  if(s.classList.contains('side')&&isDesk()){s.scrollIntoView({behavior:RM()?'auto':'smooth',block:'start'});s.classList.add('pulse');setTimeout(()=>s.classList.remove('pulse'),900);return}
  if(sheetOpen)closeSheet(true);
@@ -798,7 +819,7 @@ function modeUI(){
  document.querySelectorAll('#cvar button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.m==='drill')===(app==='count'))));
  document.querySelectorAll('#qvar button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===qv)));
  document.querySelectorAll('#picks button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===pick)));
- quickHUD();
+ quickHUD();lxModeUI();
 }
 function openMenu(o){
  const m=$('menu'),b=$('menuBtn');m.hidden=!o;b.setAttribute('aria-expanded',String(o));
@@ -807,16 +828,18 @@ function openMenu(o){
 /* o = {v: Variante fürs Spiel, qv: Variante fürs Quick Training, h0: feste Hand fürs Quick Training} */
 function setApp(a,o={}){
  openMenu(false);
- const nv=a==='game'&&o.v?o.v:vr;
- if(a===app&&nv===vr&&!o.h0&&!o.qv)return;
+ let nv=a==='game'&&o.v?o.v:vr;
+ if(a===app&&nv===vr&&!o.h0&&!o.qv&&!o.lx)return;
  if(app==='game'&&phase!=='bet'){setNote('Spiel erst die laufende Hand zu Ende.');return}
+ if(!o.lx){if(!lxAllow(a,o))return;nv=a==='game'&&o.v?o.v:vr} /* gesperrte Modi (Level) bzw. laufende Lektion beenden */
  clearTimeout(qTimer);clearTimeout(drTimer);hideBanner();closeSheet(true);
  app=a;vr=nv;if(o.qv)qv=o.qv;if(a==='count')cm='drill';else if(a==='game'&&nv==='count')cm='table';saveMode();modeUI();useVar();
  setNote('');hl(null);$('sumbar').hidden=true;
  if(a==='game'){phase='bet';round=null;setFb('');renderTable()}
  else if(a==='quick')quickNew(o.h0);
- else{phase='idle';round=null;setFb('');ccDrillUI()}
- lockUI();dockUI();toTop();maybeFbIntro();maybeCcIntro();
+ else if(a==='learn'){phase='idle';round=null;setFb('');learnUI()}
+ else{phase='idle';round=null;setFb('');if(!o.lx)drill=null;ccDrillUI()}
+ lockUI();dockUI();toTop();if(!LX){maybeFbIntro();maybeCcIntro()} /* in Lektionen keine Einführungen dazwischen */
 }
 
 /* ---- Einführung beim ersten Öffnen (auch über das Menü) ---- */
@@ -824,7 +847,7 @@ const INTRO=[
  {ic:'<rect x="3" y="5" width="10" height="14" rx="2"/><rect x="11" y="4" width="10" height="14" rx="2" transform="rotate(8 16 11)"/>',t:'Willkommen am Tisch',
   p:'<p>Hier lernst du Blackjack nach der Basic Strategy – berechnet genau für die Tischregeln, die du einstellst. Gespielt wird nur mit Spielgeld.</p>'},
  {ic:'<path d="M4 7h16M4 12h16M4 17h16"/>',t:'Die Modi',
-  p:'<ul><li><b>Klassisches Blackjack</b> – echter Tisch mit Einsatz und Konto, der Dealer spielt aus.</li><li><b>Free Bet Blackjack</b> – Double auf 9–11 und Split gratis, dafür ist eine Dealer-22 nur Push. Mit eigener Strategietabelle.</li><li><b>Quick Training</b> – nur Entscheidungen, so viel Zeit wie du willst. Deine Fehler kommen gezielt wieder.</li><li><b>Card Counting</b> – Karten zählen mit Hi-Lo: Zähl-Training und ein Tisch mit durchgehendem Schuh.</li></ul><p style="margin-top:10px">Umschalten kannst du oben links im Menü.</p>'},
+  p:'<ul><li><b>Lernpfad</b> – von Level 1 bis 100: Lektionen, Prüfungen, XP und Abzeichen. Weitere Modi schaltest du dabei frei.</li><li><b>Klassisches Blackjack</b> – echter Tisch mit Einsatz und Konto, der Dealer spielt aus.</li><li><b>Free Bet Blackjack</b> – Double auf 9–11 und Split gratis, dafür ist eine Dealer-22 nur Push. Mit eigener Strategietabelle.</li><li><b>Quick Training</b> – nur Entscheidungen, so viel Zeit wie du willst. Deine Fehler kommen gezielt wieder.</li><li><b>Card Counting</b> – Karten zählen mit Hi-Lo: Zähl-Training und ein Tisch mit durchgehendem Schuh.</li></ul><p style="margin-top:10px">Umschalten kannst du oben links im Menü.</p>'},
  {ic:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>',t:'So spielst du',
   p:'<p>Tippe unten auf den Einsatz, um ihn zu ändern – er bleibt für die nächsten Hände liegen. Dann <b>Austeilen</b> und selbst entscheiden: Hit, Stand, Double, Split.</p><p>Jeder Zug wird sofort bewertet. Nach der Hand zeigt die Leiste unten, ob du richtig gespielt hast – unter <b>Details</b> steht die ganze Auswertung.</p>'},
  {ic:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/>',t:'Gut zu wissen',
@@ -859,15 +882,17 @@ function showIntro(set=INTRO,k='bjintro'){introSet=set;introKey=k;introI=0;intro
 function maybeFbIntro(){if(curVar()==='free'&&$('intro').hidden&&!localStorage.getItem('bjfbintro'))showIntro(FB_INTRO,'bjfbintro')}
 /* „Neu“ im Menü, bis Free Bet einmal geöffnet wurde */
 function newUI(){const f=!localStorage.getItem('bjfbintro'),c=!localStorage.getItem('bjccintro');$('fbNew').hidden=!f;$('ccNew').hidden=!c;$('menuBtn').classList.toggle('hasnew',f||c)}
-function closeIntro(go){$('intro').hidden=true;try{localStorage.setItem(introKey,'1');if(introKey==='bjintro'){localStorage.setItem('bjnews1','1');localStorage.setItem('bjnews2','1')}}catch(e){}newUI();
+function closeIntro(go){$('intro').hidden=true;const first=introKey==='bjintro'&&!localStorage.getItem('bjintro');try{localStorage.setItem(introKey,'1');if(introKey==='bjintro'){localStorage.setItem('bjnews1','1');localStorage.setItem('bjnews2','1')}}catch(e){}newUI();
  if(go===true&&introSet===NEWS){setApp('game',{v:'free'});return}
- if(go===true&&introSet===NEWS2){setApp('count');return}if(introRet&&introRet.focus)introRet.focus({preventScroll:true})}
+ if(go===true&&introSet===NEWS2){setApp('count');return}
+ if(lxAfterIntro(first,go))return;if(introRet&&introRet.focus)introRet.focus({preventScroll:true})}
 
 /* ---- Ereignisse ---- */
 $('menuBtn').onclick=e=>{e.stopPropagation();openMenu($('menu').hidden)};
 $('menu').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.app==='count')setApp(cm==='table'?'game':'count',{v:'count'});
+ if(b.dataset.app==='learn')setApp('learn');
+ else if(b.dataset.app==='count')setApp(cm==='table'?'game':'count',{v:'count'});
  else if(b.dataset.app)setApp(b.dataset.app,{v:b.dataset.v});
  else if(b.dataset.sheet)openSheet(b.dataset.sheet);
  else if(b.id==='sndBtn'){sndOn=!sndOn;try{localStorage.setItem('bjsound',sndOn?'1':'0')}catch(e){}sndUI();snd('chip')}

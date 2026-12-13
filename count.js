@@ -27,7 +27,8 @@ try{const s=JSON.parse(localStorage.getItem('bjcc'));if(s){
  if(s.dr)for(const k in ccs.dr)ccs.dr[k]=Object.assign(ccs.dr[k],s.dr[k]||{});
  if(Array.isArray(s.hist))ccs.hist=s.hist.filter(x=>Array.isArray(x)&&x.length===2);
 }}catch(e){}
-const ccSave=()=>{try{localStorage.setItem('bjcc',JSON.stringify(ccs))}catch(e){}};
+/* in einer Lektion gelten eigene Einstellungen (LX.setSave = deine eigenen) – gespeichert werden immer deine eigenen */
+const ccSave=()=>{try{localStorage.setItem('bjcc',JSON.stringify(LX&&LX.setSave?Object.assign({},ccs,{set:LX.setSave}):ccs))}catch(e){}};
 const CS=()=>ccs.set;
 const ccHidden=()=>CS().help!=='all'; /* Count verborgen → Abfragen */
 
@@ -66,14 +67,15 @@ function ccSynth(tc){
  for(let i=0;rc<0&&i<200;i++){const c=i%5===4?11:10;if(n[c]>0){n[c]--;rc++}}
  return n;
 }
-/* genauer Vorteil für den Restschuh (Basic Strategy, ohne Versicherung) – im Hintergrund */
+/* genauer Vorteil für den Restschuh – im Hintergrund (worker.js). edge = so, wie die App es lehrt: Basic Strategy mit
+   Abweichungen beim aktuellen True Count und Versicherung / Even Money ab TC +3. Dazu edgeB = nur Basic Strategy,
+   edgeBest = bestmöglich (jede Hand mit dem besten Zug für genau diese Karten). */
 let edgeJob=0;
 function ccEdgeCalc(){
- if(!shoeCC)return;const job=++edgeJob,sh=shoeCC;sh.edge=null;ccHUD();
- setTimeout(()=>{if(job!==edgeJob||sh!==shoeCC)return;
-  const R0=R,S0=STRAT;R=RS.count;STRAT=rulesCalc(RS.count,true).s;
-  try{sh.edge=-withComp(ccRest(),houseEdge)}finally{R=R0;STRAT=S0}
-  sh.edgeTc=ccTC();ccHUD();if(sheetOpen&&sheetOpen.id==='sh-cc')ccSheetUI()},60);
+ if(!shoeCC)return;const job=++edgeJob,sh=shoeCC,tc=ccTC();sh.edge=null;ccHUD();
+ calcBg({job:'edge',rules:RS.count,strat:rulesCalc(RS.count,true).s,comp:ccRest(),tc}).then(r=>{
+  if(job!==edgeJob||sh!==shoeCC||!r||r.err)return;
+  sh.edge=r.idx;sh.edgeB=r.basic;sh.edgeBest=r.best;sh.edgeTc=tc;ccHUD();if(sheetOpen&&sheetOpen.id==='sh-cc')ccSheetUI()});
 }
 const ccEst=()=>-rulesCalc(RS.count,true).he+.005*ccTC(); /* Hi-Lo-Faustregel: +0,5 % je True Count */
 const pctS=v=>(v>0?'+':v<0?'−':'±')+Math.abs(v*100).toFixed(2).replace('.',',')+' %';
@@ -123,7 +125,7 @@ function ccBetUI(){
 
 /* ---- Runde am Tisch ---- */
 const ccSeats=()=>{const n=CS().bots,b=Math.ceil(n/2);return Array.from({length:n},(_,i)=>({seat:i<b?i+1:i+2,side:i<b?'b':'a',cs:[],done:false}))};
-function ccTick(k,ok){ccs.st[k].n++;if(ok)ccs.st[k].ok++;if(shoeCC&&shoeCC.s[k]){shoeCC.s[k].n++;if(ok)shoeCC.s[k].ok++}ccSave()}
+function ccTick(k,ok){ccs.st[k].n++;if(ok)ccs.st[k].ok++;if(shoeCC&&shoeCC.s[k]){shoeCC.s[k].n++;if(ok)shoeCC.s[k].ok++}ccSave();lxTick(k,ok)}
 /* Austeilen: erst ggf. Count-Abfrage, dann Einsatz bewerten, dann wie am Tisch reihum austeilen */
 function ccNewRound(out,noChk){
  if(!shoeCC||shoeCC.decks!==R.decks)ccNewShoe();
@@ -289,7 +291,7 @@ function ccShoeEnd(){
  dlgOpen(`<div class="islide"><div class="iic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M7 9V6h10v3M9 4h6"/></svg></div><h2 id="ccdT">Schnittkarte – Schuh zu Ende</h2>
  <div class="sumg"><div><b>${q(s.chk)}</b><span>Count-Abfragen</span></div><div><b>${q(s.bet)}</b><span>Einsätze passend</span></div><div><b>${q(s.dev)}</b><span>Abweichungen</span></div><div><b>${tcTxt(s.maxTC)}</b><span>Höchster TC</span></div></div>
  ${s.exp||s.net?`<p>Ergebnis <b class="${s.net>=0?'pos':'neg'}">${smoney(s.net)}</b> · erwartet ${smoney(Math.round(s.exp*100)/100)}. ${Math.abs(luck)<1?'':luck>0?'Du hattest Glück – die Karten waren besser als der Schnitt.':'Pech – die Karten liefen schlechter als der Schnitt. Auf lange Sicht zählt nur der erwartete Wert.'}</p>`:''}
- ${s.peek?`<p>${s.peek}× nachgeschaut.</p>`:''}${ccCurve(sh.edges)}</div><button type="button" class="deal" data-dlgx>Neu mischen <kbd>Enter</kbd></button>`,()=>{ccs.st.shoes++;ccSave();ccNewShoe();round=null;renderTable();dockUI();setNote('Neu gemischt – eine Karte wird verbrannt. Der Count beginnt bei 0.','ok')});
+ ${s.peek?`<p>${s.peek}× nachgeschaut.</p>`:''}${ccCurve(sh.edges)}</div><button type="button" class="deal" data-dlgx>Neu mischen <kbd>Enter</kbd></button>`,()=>{ccs.st.shoes++;ccSave();ccNewShoe();round=null;renderTable();dockUI();setNote('Neu gemischt – eine Karte wird verbrannt. Der Count beginnt bei 0.','ok');lxShoe(s)});
 }
 /* True Count im Verlauf des Schuhs */
 function ccCurve(a){
@@ -305,7 +307,9 @@ function ccSheetUI(){
  const tc=ccTC(),e=sh.edge,est=ccEst();
  b.innerHTML=`<div class="stats"><div class="st"><div class="v">${tcTxt(sh.rc).replace('±','')}</div><div class="k">Running Count</div></div><div class="st"><div class="v">${tcTxt(tc)}</div><div class="k">True Count</div></div>
  <div class="st"><div class="v">${num(Math.round(ccDecksLeft()*10)/10)}</div><div class="k">Decks im Schuh (${ccLeft()} Karten)</div></div><div class="st"><div class="v ${e>0?'pos':'neg'}">${e===null?'…':pctS(e)}</div><div class="k">Dein Vorteil, genau</div></div></div>
- <p class="tnote" style="margin-top:10px">Genau berechnet für die Karten, die wirklich noch im Schuh liegen (mit Basic Strategy, ohne Versicherung). Die Hi-Lo-Faustregel – Hausvorteil der Regeln plus 0,5 % je True Count – ergibt <b>${pctS(est)}</b>.</p>
+ <p class="tnote" style="margin-top:10px">Genau berechnet für die Karten, die wirklich noch im Schuh liegen – so gespielt, wie du es lernst: Basic Strategy mit den Abweichungen beim jetzigen True Count und Versicherung ab TC +${INS_IDX}.</p>
+ ${e!==null&&sh.edgeB!==undefined?`<div class="edgeb"><span>Nur Basic Strategy <b>${pctS(sh.edgeB)}</b></span><span>Abweichungen und Versicherung <b class="${e-sh.edgeB>=0?'pos':'neg'}">${pctS(e-sh.edgeB)}</b></span><span>Bestmöglich <b>${pctS(sh.edgeBest)}</b></span></div>`:''}
+ <p class="tnote">„Bestmöglich“ heißt: jede Hand mit dem Zug, der bei genau diesen Karten am meisten bringt – mehr geht nicht. Die Hi-Lo-Faustregel (Hausvorteil der Regeln plus 0,5 % je True Count) ergibt <b>${pctS(est)}</b>.</p>
  ${ccCurve(sh.edges.concat([tc]))}
  <h3 class="rg">Einsatzstaffel (${CS().spread.replace('-','–')}, Einheit ${money(CS().unit)})</h3>${rampHTML(tc)}
  ${ccSeg(CC_OPTS[0])}<p class="tnote">Versicherung und Even Money nimmst du ab True Count +${INS_IDX}.</p>`;
@@ -369,10 +373,10 @@ function drStart(k){
     if(!this.t0)this.t0=performance.now();
     if(this.sp!=='tap')drTimer=setTimeout(()=>{this.i++;ccDrillUI()},SPD[this.sp]*(this.k==='hands'?1.5:1))}};
  }
- else{drill={k,q:0,ok:0,html(){if(this.q>=10)return drResult(this);if(!this.cur)this.cur=tcQ();const c=this.cur;
-  if(c.ans!==undefined){const okv=c.ok;return drHead('True Count',`${this.q+1}/10`)+`<div class="tcq"><div><small>Running Count</small><b>${tcTxt(c.rc).replace('±','')}</b></div>${trayHTML(c.played,c.D,true)}</div><div class="islide res ${okv?'ok':'no'}"><p><b>${okv?'✓ Richtig':'✕ Richtig wäre '+tcTxt(Math.round(c.tc))}</b> – abgelegt sind ${num(c.played)} Decks, im Schuh also noch ${num(c.D-c.played)}. ${tcTxt(c.rc).replace('±','')} ÷ ${num(c.D-c.played)} = ${tcTxt(c.tc)}.</p></div><button type="button" class="deal" data-tcnext>Weiter <kbd>Enter</kbd></button>`}
-  return drHead('True Count',`${this.q+1}/10`)+`<div class="tcq"><div><small>Running Count</small><b>${tcTxt(c.rc).replace('±','')}</b></div>${trayHTML(c.played,c.D,true)}</div><p class="pq">True Count? <small>Schuh mit ${c.D} Decks</small></p>${padHTML()}`},
-  after(){const c=this.cur;if(c&&c.ans===undefined&&this.q<10)padOpen(v=>{c.ans=v;c.ok=[Math.floor(c.tc),Math.round(c.tc),Math.trunc(c.tc)].includes(v);if(c.ok)this.ok++;ccs.dr.tc.n++;if(c.ok)ccs.dr.tc.ok++;ccSave();snd(c.ok?'ok':'no');ccDrillUI()})}};
+ else{drill={k,q:0,ok:0,qn:LX&&LX.qn||10,html(){if(this.q>=this.qn)return drResult(this);if(!this.cur)this.cur=tcQ();const c=this.cur;
+  if(c.ans!==undefined){const okv=c.ok;return drHead('True Count',`${this.q+1}/${this.qn}`)+`<div class="tcq"><div><small>Running Count</small><b>${tcTxt(c.rc).replace('±','')}</b></div>${trayHTML(c.played,c.D,true)}</div><div class="islide res ${okv?'ok':'no'}"><p><b>${okv?'✓ Richtig':'✕ Richtig wäre '+tcTxt(Math.round(c.tc))}</b> – abgelegt sind ${num(c.played)} Decks, im Schuh also noch ${num(c.D-c.played)}. ${tcTxt(c.rc).replace('±','')} ÷ ${num(c.D-c.played)} = ${tcTxt(c.tc)}.</p></div><button type="button" class="deal" data-tcnext>Weiter <kbd>Enter</kbd></button>`}
+  return drHead('True Count',`${this.q+1}/${this.qn}`)+`<div class="tcq"><div><small>Running Count</small><b>${tcTxt(c.rc).replace('±','')}</b></div>${trayHTML(c.played,c.D,true)}</div><p class="pq">True Count? <small>Schuh mit ${c.D} Decks</small></p>${padHTML()}`},
+  after(){const c=this.cur;if(c&&c.ans===undefined&&this.q<this.qn)padOpen(v=>{c.ans=v;c.ok=[Math.floor(c.tc),Math.round(c.tc),Math.trunc(c.tc)].includes(v);if(c.ok)this.ok++;ccs.dr.tc.n++;if(c.ok)ccs.dr.tc.ok++;ccSave();snd(c.ok?'ok':'no');ccDrillUI()})}};
  }
  ccDrillUI();
 }
@@ -396,9 +400,10 @@ function drFinish(d){
  ccSave();ccDrillUI();
 }
 function drResult(d){
+ if(!d.lxDone){d.lxDone=true;lxDrill(d)} /* Lernpfad: XP, Lektion auswerten */
  const again=`<div class="ibtns"><button type="button" class="reset" data-drx>Übersicht</button><button type="button" class="deal" data-drill="${d.k}">Nochmal</button></div>`;
  if(d.k==='vals')return drHead('Kartenwerte','Ergebnis')+`<div class="islide res ${d.ok===20?'ok':'no'}"><div class="iic">${d.ok===20?'✓':d.ok}</div><h2>${d.ok}/20 richtig</h2><p>Zeit ${secs(d.time)} · Ø ${secs(d.time/20)} pro Karte${d.ok===20&&ccs.dr.vals.best===d.time?' – neue Bestzeit!':''}</p>${d.ok<20?'<p>Bestzeiten zählen nur bei 20/20.</p>':''}</div>`+again;
- if(d.k==='tc')return drHead('True Count','Ergebnis')+`<div class="islide res ${d.ok>=8?'ok':'no'}"><div class="iic">${d.ok}</div><h2>${d.ok}/10 richtig</h2><p>Gezählt wird ganzzahlig: Abrunden und normales Runden gelten beide.</p></div>`+again;
+ if(d.k==='tc')return drHead('True Count','Ergebnis')+`<div class="islide res ${d.ok>=d.qn*.8?'ok':'no'}"><div class="iic">${d.ok}</div><h2>${d.ok}/${d.qn} richtig</h2><p>Gezählt wird ganzzahlig: Abrunden und normales Runden gelten beide.</p></div>`+again;
  const nx={slow:'mid',mid:'fast'}[d.sp];
  let run=0;const seq=d.ok?'':`<div class="seq"><h3>So lief der Count</h3>${d.groups.map(g=>{const n=g.reduce((a,c)=>a+HILO[c.v],0);run+=n;return`<span><i>${g.map(c=>c.f).join(' ')}</i><small>${d.k==='hands'?tcTxt(n).replace('±','0')+' → ':''}${tcTxt(run).replace('±','')}</small></span>`}).join('')}</div>`;
  return drHead(d.k==='deck'?'Deck runterzählen':'Hände zählen','Ergebnis')+`<div class="islide res ${d.ok?'ok':'no'}"><div class="iic">${d.ok?'✓':'✕'}</div><h2>${d.ok?'Richtig!':'Richtig wäre '+tcTxt(d.rc).replace('±','')}</h2><p>${d.ok?'':'Du hattest '+tcTxt(d.ans).replace('±','')+'. '}${d.sp==='tap'?'Zeit '+secs(d.time)+'.':'Tempo '+SPEEDS.find(s=>s[0]===d.sp)[1]+'.'}${d.k==='deck'&&d.ok&&CS().deck==='full'?' Die verdeckten Karten hatten zusammen '+tcTxt(-d.rc).replace('±','0')+' – ein ganzes Deck ergibt immer 0.':''}</p>${d.ok&&nx?`<p class="tip2">Stark! Probier als Nächstes Tempo <b>${SPEEDS.find(s=>s[0]===nx)[1]}</b>.</p>`:''}</div>${seq}`+again;
@@ -406,7 +411,7 @@ function drResult(d){
 $('ccDrill').addEventListener('click',e=>{
  const t=e.target.closest('[data-drill],[data-drx],[data-hv],[data-tapnext],[data-tcnext],[data-cs],[data-go]');if(!t)return;
  if(t.dataset.drill){drStart(t.dataset.drill);return}
- if(t.hasAttribute('data-drx')){drill=null;pad=null;ccDrillUI();return}
+ if(t.hasAttribute('data-drx')){if(LX){lxAbort();return}drill=null;pad=null;ccDrillUI();return}
  if(t.dataset.hv!==undefined){drVal(+t.dataset.hv);return}
  if(t.hasAttribute('data-tapnext')&&drill&&drill.i<drill.groups.length){drill.i++;ccDrillUI();return}
  if(t.hasAttribute('data-tcnext')&&drill){drill.q++;drill.cur=null;ccDrillUI();return}
@@ -470,7 +475,7 @@ const NEWS2=[{ic:CC_INTRO[0].ic,t:'Neu: Card Counting',
 $('ccdlg').addEventListener('click',e=>{if(e.target.closest('[data-dlgx]'))dlgClose()});
 $('insbar').addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(b)ccIns(b.dataset.ins==='1')});
 $('ccRec').onclick=()=>{if(app==='game'&&phase==='bet'&&shoeCC)setBet(ccRec(ccTC()))};
-$('ccOut').onclick=()=>{if(app==='game'&&vr==='count'&&phase==='bet'){ccNewRound(true);toTop()}};
+$('ccOut').onclick=()=>{if(app==='game'&&vr==='count'&&phase==='bet'&&!(LX&&LX.cur&&LX.cur.ending)){ccNewRound(true);toTop()}};
 $('cvar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.dataset.m==='drill'?setApp('count'):setApp('game',{v:'count'})});
 $('ccBody').addEventListener('click',e=>{const b=e.target.closest('[data-ck]');if(b)ccSet(b.dataset.ck,b.dataset.i)});
 /* Tasten: Zahlenfeld, Übungen, Versicherung. true = erledigt */
@@ -490,11 +495,4 @@ function ccKey(e){
  return false;
 }
 
-/* ---- Start ---- */
-modeUI();useVar();stats();bankUI();sndUI();setFb('');
-if(app==='quick')quickNew();else if(app==='count'){phase='idle';ccDrillUI()}
-renderTable();dockUI();
-newUI();
-if(!localStorage.getItem('bjintro'))showIntro();
-else if(!localStorage.getItem('bjnews2')&&!localStorage.getItem('bjccintro'))showIntro(NEWS2,'bjnews2');
-else{maybeFbIntro();maybeCcIntro()}
+/* Start der App: am Ende von lern.js (lädt nach dieser Datei) */

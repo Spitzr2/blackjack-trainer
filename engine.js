@@ -201,15 +201,28 @@ const stratFor=h=>h.t==='hard'&&h.tot>17?'S':STRAT[cls(h)+':'+h.d]; /* harte 18�
    Erwartungswert einer ganzen Runde mit der Strategietabelle (STRAT), gewichtet über alle
    Startkarten und Dealer-Karten. Gleiche Näherungen wie oben (kein Resplit, feste
    Ziehwahrscheinlichkeiten nach den ersten drei Karten). Ergebnis: Hausvorteil als Anteil (0.005 = 0,5 %). */
+/* EDGE = Spielweise für den Hausvorteil: null = Basic Strategy (Tabelle STRAT);
+   {tc} = Card Counting beim True Count tc: Abweichungen (IDX) und Versicherung / Even Money ab INS_IDX;
+   {best:true} = bestmöglich: jede Hand mit dem besten Zug für genau diese Karten, Versicherung nur wenn sie Geld bringt */
+let EDGE=null;
 function roundEV(a,b,d){ /* a<=b, Ass = 11 */
- if(a===10&&b===11){const pb=makeCtx([a,b,d],d).pBJ;return(1-pb)*R.bj} /* Blackjack: Push gegen Dealer-Blackjack */
+ const ins=pb=>EDGE&&d===11&&(EDGE.best?3*pb>1:EDGE.tc>=INS_IDX); /* Versicherung nehmen? */
+ if(a===10&&b===11){const pb=makeCtx([a,b,d],d).pBJ;return ins(pb)?1:(1-pb)*R.bj} /* Blackjack: Push gegen Dealer-Blackjack; Even Money = sicher 1:1 */
  const h=a===b?{t:'pair',p:a,c:[a,b],d}:b===11?{t:'soft',x:a,c:[11,a],d}:{t:'hard',tot:a+b,c:[a,b],d};
  const{r,X}=evaluate(h);
- const act=h.t==='hard'&&h.tot>17?'S':stratFor(h);
+ let act=h.t==='hard'&&h.tot>17?'S':stratFor(h);
+ if(EDGE&&EDGE.best)act=bestOf(r);
+ else if(EDGE&&h.t!=='soft'){const ix=idxAns(h.t==='pair'?'pair:'+h.p:'hard:'+h.tot,d,EDGE.tc,k=>k in r);if(ix&&r[ix.a])act=ix.a}
  const v=r[act].ev;
- return peeks(d)?(1-X.pBJ)*v-X.pBJ:v; /* mit Peek: bei Dealer-Blackjack nur Grundeinsatz verloren */
+ let ev=peeks(d)?(1-X.pBJ)*v-X.pBJ:v; /* mit Peek: bei Dealer-Blackjack nur Grundeinsatz verloren */
+ if(ins(X.pBJ))ev+=.5*(3*X.pBJ-1); /* Versicherung: halber Einsatz, zahlt 2:1 */
+ return ev;
 }
-function houseEdge(){
+function houseEdge(edge){
+ const E0=EDGE;EDGE=edge||null;
+ try{return houseEdge0()}finally{EDGE=E0}
+}
+function houseEdge0(){
  const cnt=fullCnt();
  const n=CARDS.reduce((a,c)=>a+cnt[c],0),cache={};let ev=0;
  for(const a of CARDS){const pa=cnt[a]/n;cnt[a]--;
