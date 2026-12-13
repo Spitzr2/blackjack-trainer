@@ -468,8 +468,7 @@ const CC_INTRO=[
   p:'<ul><li><b>Einsatz</b> nach dem True Count: niedrig bei TC +1 und darunter, steigend ab +2.</li><li><b>Abweichungen</b>: bei manchen Händen spielst du je nach Count anders (z. B. 16 gegen 10 ab TC 0 stehen). Versicherung nur ab TC +3.</li><li>Starte im <b>Zähl-Training</b>, dann <b>am Tisch</b> – erst mit sichtbarem Count, später als Prüfung.</li></ul><p style="margin-top:10px">Zählen ist legal, Casinos dürfen Zähler aber abweisen. Hier spielst du nur mit Spielgeld.</p>'}
 ];
 function maybeCcIntro(){if(curVar()==='count'&&app!=='quick'&&$('intro').hidden&&!localStorage.getItem('bjccintro'))showIntro(CC_INTRO,'bjccintro')}
-const NEWS2=[{ic:CC_INTRO[0].ic,t:'Neu: Card Counting',
- p:()=>`<p>Lerne Karten zählen mit <b>Hi-Lo</b>: vier Zähl-Übungen und ein Tisch mit durchgehendem Schuh, Mitspielern, Count-Anzeige, Einsatzstaffel, Versicherung und den wichtigsten Abweichungen.</p>${localStorage.getItem('bjfbintro')?'':'<p>Außerdem neu: <b>Free Bet Blackjack</b> mit Gratis-Double und Gratis-Split.</p>'}<p>Beides findest du im Menü oben links.</p>`,next:'Ausprobieren',skip:'Später'}];
+/* (früherer Hinweis „Neu: Card Counting“ entfernt) */
 
 /* ---- Ereignisse ---- */
 $('ccdlg').addEventListener('click',e=>{if(e.target.closest('[data-dlgx]'))dlgClose()});

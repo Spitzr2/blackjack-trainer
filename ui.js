@@ -171,7 +171,7 @@ function betUI(bump){
  ccBetUI();
  if(!round)renderTable(bump);
 }
-function refill(){bank.bal=START_BAL;pushHist(START_BAL);saveBank();bankUI();if(app==='game'&&phase==='bet')betUI();chartUI()}
+function refill(){bank.bal=START_BAL;if(typeof lv==='object')lv.c.low=0;pushHist(START_BAL);saveBank();bankUI();if(app==='game'&&phase==='bet')betUI();chartUI()}
 
 /* ---- Karten ----
    Zahlenkarten mit echter Symbol-Anordnung, Wert in beiden Ecken, Bildkarten mit eigener Grafik.
@@ -865,9 +865,7 @@ const FB_INTRO=[
   p:'<ul><li>Nimm <b>jedes</b> Gratis-Double und jeden Gratis-Split.</li><li>Mit schwachen Händen (12–16) bleibst du seltener stehen – der Dealer-22 hilft dir nicht.</li><li>Die Strategietabelle hat einen Umschalter <b>Free Bet</b>. Felder mit weißer Ecke spielst du anders als klassisch.</li></ul>'}
 ];
 /* einmaliger Hinweis für bisherige Nutzer nach dem Update: neuer Modus */
-const NEWS=[{ic:'<circle cx="12" cy="12" r="8.5"/><path d="M9 8.5h6M9 8.5v7M9 12h4.5"/>',t:'Neu: Free Bet Blackjack',
- p:'<p>Es gibt einen neuen Modus! Bei Free Bet bekommst du <b>Double</b> auf harte 9–11 und <b>Split</b> (außer 10er) <b>gratis</b> – dafür ist eine Dealer-22 nur Push.</p><p>Mit eigener Strategietabelle, eigenen Tischregeln und Hausvorteil. Du findest ihn jederzeit im Menü oben links.</p>',
- next:'Ausprobieren',skip:'Später'}];
+/* (früherer Hinweis „Neu: Free Bet“ entfernt) */
 let introI=0,introRet=null,introSet=INTRO,introKey='bjintro';
 function introUI(){
  const INTRO=introSet,s=INTRO[introI];
@@ -881,10 +879,9 @@ function showIntro(set=INTRO,k='bjintro'){introSet=set;introKey=k;introI=0;intro
 /* Free-Bet-Erklärung einmal beim ersten Wechsel zu Free Bet */
 function maybeFbIntro(){if(curVar()==='free'&&$('intro').hidden&&!localStorage.getItem('bjfbintro'))showIntro(FB_INTRO,'bjfbintro')}
 /* „Neu“ im Menü, bis Free Bet einmal geöffnet wurde */
-function newUI(){const f=!localStorage.getItem('bjfbintro'),c=!localStorage.getItem('bjccintro');$('fbNew').hidden=!f;$('ccNew').hidden=!c;$('menuBtn').classList.toggle('hasnew',f||c)}
+/* goldener Punkt am Menü-Knopf: Hand des Tages wartet (außerhalb des Lernpfads) */
+function newUI(){$('menuBtn').classList.toggle('hasnew',typeof hotdOpen==='function'&&hotdOpen()&&app!=='learn')}
 function closeIntro(go){$('intro').hidden=true;const first=introKey==='bjintro'&&!localStorage.getItem('bjintro');try{localStorage.setItem(introKey,'1');if(introKey==='bjintro'){localStorage.setItem('bjnews1','1');localStorage.setItem('bjnews2','1')}}catch(e){}newUI();
- if(go===true&&introSet===NEWS){setApp('game',{v:'free'});return}
- if(go===true&&introSet===NEWS2){setApp('count');return}
  if(lxAfterIntro(first,go))return;if(introRet&&introRet.focus)introRet.focus({preventScroll:true})}
 
 /* ---- Ereignisse ---- */

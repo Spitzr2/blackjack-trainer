@@ -297,57 +297,152 @@ const UNLOCK_TXT=L2=>[L2===MODE_LV.quick&&'Quick Training',L2===MODE_LV.free&&'F
 /* ---- Abzeichen ---- */
 const totStars=()=>Object.values(lv.done).reduce((a,b)=>a+b,0);
 const three=()=>Object.values(lv.done).filter(x=>x===3).length;
+/* r = Stufe: b Bronze, s Silber, g Gold, p Legende (sehr schwer), x geheim (Name und Bedingung verborgen, bis man es hat).
+   ic = Symbol (ICONS), g = Band mit Zahl (optional). */
 const BADGES=[
- {id:'first',t:'Erster Zug',d:'Die erste richtige Entscheidung',r:'b',g:'1',ok:()=>cnt('ok')>=1},
- {id:'ok100',t:'Hundert',d:'100 richtige Entscheidungen',r:'b',g:'100',p:()=>[cnt('ok'),100]},
- {id:'ok1k',t:'Tausender',d:'1.000 richtige Entscheidungen',r:'s',g:'1k',p:()=>[cnt('ok'),1000]},
- {id:'ok10k',t:'Maschine',d:'10.000 richtige Entscheidungen',r:'g',g:'10k',p:()=>[cnt('ok'),10000]},
- {id:'st25',t:'Serie 25',d:'25 richtige Züge in Folge',r:'b',g:'25',p:()=>[st.best,25]},
- {id:'st100',t:'Unfehlbar',d:'100 richtige Züge in Folge',r:'s',g:'100',p:()=>[st.best,100]},
- {id:'st250',t:'Roboter-Verdacht',d:'250 richtige Züge in Folge',r:'g',g:'250',p:()=>[st.best,250]},
- {id:'lv10',t:'Stammgast',d:'Level 10 erreicht',r:'b',g:'L10',p:()=>[lv.lvl,10]},
- {id:'lv25',t:'Aufsteiger',d:'Level 25 erreicht',r:'b',g:'L25',p:()=>[lv.lvl,25]},
- {id:'lv40',t:'Basic-Strategy-Profi',d:'Level 40 – die Basic Strategy sitzt',r:'s',g:'L40',p:()=>[lv.lvl,40]},
- {id:'lv50',t:'Zähler',d:'Level 50 erreicht',r:'s',g:'L50',p:()=>[lv.lvl,50]},
- {id:'lv60',t:'True Counter',d:'Level 60 erreicht',r:'s',g:'L60',p:()=>[lv.lvl,60]},
- {id:'lv80',t:'Index-Spieler',d:'Level 80 erreicht',r:'g',g:'L80',p:()=>[lv.lvl,80]},
- {id:'lv100',t:'Großmeister',d:'Level 100 – perfektes Blackjack',r:'p',g:'100',p:()=>[lv.lvl,100]},
- {id:'three10',t:'Perfektionist',d:'10 Lektionen mit 3 Sternen',r:'s',g:'★10',p:()=>[three(),10]},
- {id:'stars100',t:'Sternensammler',d:'100 Sterne gesammelt',r:'g',g:'★100',p:()=>[totStars(),100]},
- {id:'goal1',t:'Tagesziel',d:'Zum ersten Mal das Tagesziel geschafft',r:'b',g:'✓',ok:()=>cnt('goals')>=1},
- {id:'strk7',t:'Eine Woche',d:'7 Tage in Folge das Tagesziel',r:'s',g:'7T',p:()=>[lv.streak.best,7]},
- {id:'strk30',t:'Gewohnheitstier',d:'30 Tage in Folge das Tagesziel',r:'g',g:'30T',p:()=>[lv.streak.best,30]},
- {id:'fast',t:'Blitzmerker',d:'Ø unter 2 Sekunden im Quick Training (ab 50 Antworten)',r:'s',g:'2s',ok:()=>st.qn>=50&&st.qt/st.qn<2000},
- {id:'vals15',t:'Schnellzähler',d:'Kartenwerte 20/20 in unter 15 Sekunden',r:'s',g:'15s',ok:()=>ccs.dr.vals.best>0&&ccs.dr.vals.best<15000},
- {id:'deck30',t:'Deck-Zähler',d:'Ein Deck richtig gezählt in unter 30 Sekunden',r:'s',g:'30s',ok:()=>ccs.dr.deck.best>0&&ccs.dr.deck.best<30000},
- {id:'deck20',t:'Turbo-Deck',d:'Ein Deck richtig gezählt in unter 20 Sekunden',r:'g',g:'20s',ok:()=>ccs.dr.deck.best>0&&ccs.dr.deck.best<20000},
- {id:'tc25',t:'Rechenkünstler',d:'25 True Counts richtig',r:'s',g:'TC',p:()=>[ccs.st.tcc.ok+ccs.dr.tc.ok,25]},
- {id:'nopeek',t:'Ohne Spicken',d:'Einen Schuh mit verborgenem Count gespielt, ohne nachzusehen',r:'g',g:'RC',ok:()=>cnt('nopeek')>=1},
- {id:'ins10',t:'Versicherungsmakler',d:'10 Versicherungs-Entscheidungen richtig',r:'s',g:'2:1',p:()=>[cnt('ins'),10]},
- {id:'dev50',t:'Abweichler',d:'50 Abweichungen richtig gespielt',r:'g',g:'±',p:()=>[cnt('dev'),50]},
- {id:'bj10',t:'Naturtalent',d:'10 Blackjacks bekommen',r:'b',g:'BJ',p:()=>[cnt('bj'),10]},
- {id:'dbj10',t:'Pechvogel',d:'10-mal Dealer-Blackjack kassiert',r:'b',g:'☂',p:()=>[cnt('dbj'),10]},
- {id:'stoic50',t:'Stoiker',d:'50 Hände richtig gespielt – und trotzdem verloren',r:'s',g:'∅',p:()=>[cnt('stoic'),50]},
- {id:'split4',t:'Vierling',d:'Eine Hand in 4 Hände gesplittet',r:'s',g:'×4',ok:()=>cnt('split4')>=1},
- {id:'broke',t:'Pleite',d:'Konto unter 5 $ – passiert den Besten',r:'b',g:'0$',ok:()=>cnt('broke')>=1},
- {id:'rich',t:'Highroller',d:'Kontostand von 5.000 $',r:'g',g:'5k',ok:()=>cnt('rich')>=1},
- {id:'hotd7',t:'Tägliche Dosis',d:'7-mal die Hand des Tages richtig',r:'s',g:'HdT',p:()=>[cnt('hotd'),7]},
- {id:'night',t:'Nachteule',d:'Zwischen 0 und 4 Uhr gespielt',r:'b',g:'☾',ok:()=>cnt('night')>=1},
- {id:'place',t:'Quereinsteiger',d:'Einstufungstest mit Level 40 oder mehr',r:'s',g:'⤴',ok:()=>lv.placed>=40},
- {id:'fb100',t:'Gratis-Fan',d:'100 Hände Free Bet Blackjack',r:'b',g:'FB',p:()=>[cnt('fb'),100]},
- {id:'bots100',t:'Teamplayer',d:'100 Runden mit Mitspielern',r:'b',g:'+3',p:()=>[cnt('bots'),100]}
+ {id:'first',t:'Erster Zug',d:'Die erste richtige Entscheidung',r:'b',ic:'card',ok:()=>cnt('ok')>=1},
+ {id:'ok100',t:'Hundert',d:'100 richtige Entscheidungen',r:'b',ic:'check',g:'100',p:()=>[cnt('ok'),100]},
+ {id:'ok1k',t:'Tausender',d:'1.000 richtige Entscheidungen',r:'s',ic:'checks',g:'1.000',p:()=>[cnt('ok'),1000]},
+ {id:'ok10k',t:'Maschine',d:'10.000 richtige Entscheidungen',r:'p',ic:'cog',g:'10k',p:()=>[cnt('ok'),10000]},
+ {id:'st25',t:'Serie 25',d:'25 richtige Züge in Folge',r:'b',ic:'flame',g:'25',p:()=>[st.best,25]},
+ {id:'st100',t:'Unfehlbar',d:'100 richtige Züge in Folge',r:'g',ic:'bolt',g:'100',p:()=>[st.best,100]},
+ {id:'st250',t:'Roboter-Verdacht',d:'250 richtige Züge in Folge',r:'p',ic:'robot',g:'250',p:()=>[st.best,250]},
+ {id:'lv10',t:'Stammgast',d:'Level 10 erreicht',r:'b',ic:'chip',g:'L10',p:()=>[lv.lvl,10]},
+ {id:'lv25',t:'Aufsteiger',d:'Level 25 erreicht',r:'b',ic:'up',g:'L25',p:()=>[lv.lvl,25]},
+ {id:'lv40',t:'Basic-Strategy-Profi',d:'Level 40 – die Basic Strategy sitzt',r:'s',ic:'grid',g:'L40',p:()=>[lv.lvl,40]},
+ {id:'lv50',t:'Zähler',d:'Level 50 erreicht',r:'s',ic:'eye',g:'L50',p:()=>[lv.lvl,50]},
+ {id:'lv60',t:'True Counter',d:'Level 60 erreicht',r:'s',ic:'div',g:'L60',p:()=>[lv.lvl,60]},
+ {id:'lv80',t:'Index-Spieler',d:'Level 80 erreicht',r:'g',ic:'target',g:'L80',p:()=>[lv.lvl,80]},
+ {id:'lv100',t:'Großmeister',d:'Level 100 – perfektes Blackjack',r:'p',ic:'crown',g:'L100',p:()=>[lv.lvl,100]},
+ {id:'three10',t:'Perfektionist',d:'10 Lektionen mit 3 Sternen',r:'s',ic:'stars3',g:'10',p:()=>[three(),10]},
+ {id:'stars100',t:'Sternensammler',d:'100 Sterne gesammelt',r:'g',ic:'star',g:'100',p:()=>[totStars(),100]},
+ {id:'goal1',t:'Tagesziel',d:'Zum ersten Mal das Tagesziel geschafft',r:'b',ic:'flag',ok:()=>cnt('goals')>=1},
+ {id:'strk7',t:'Eine Woche',d:'7 Tage in Folge das Tagesziel',r:'s',ic:'cal',g:'7',p:()=>[lv.streak.best,7]},
+ {id:'strk30',t:'Gewohnheitstier',d:'30 Tage in Folge das Tagesziel',r:'p',ic:'cal',g:'30',p:()=>[lv.streak.best,30]},
+ {id:'fast',t:'Blitzmerker',d:'Ø unter 2 Sekunden im Quick Training (ab 50 Antworten)',r:'s',ic:'watch',g:'< 2 s',ok:()=>st.qn>=50&&st.qt/st.qn<2000},
+ {id:'vals15',t:'Schnellzähler',d:'Kartenwerte 20/20 in unter 15 Sekunden',r:'s',ic:'bolt',g:'15 s',ok:()=>ccs.dr.vals.best>0&&ccs.dr.vals.best<15000},
+ {id:'deck30',t:'Deck-Zähler',d:'Ein Deck richtig gezählt in unter 30 Sekunden',r:'s',ic:'cards',g:'30 s',ok:()=>ccs.dr.deck.best>0&&ccs.dr.deck.best<30000},
+ {id:'deck20',t:'Turbo-Deck',d:'Ein Deck richtig gezählt in unter 20 Sekunden',r:'g',ic:'rocket',g:'20 s',ok:()=>ccs.dr.deck.best>0&&ccs.dr.deck.best<20000},
+ {id:'tc25',t:'Rechenkünstler',d:'25 True Counts richtig',r:'s',ic:'div',g:'25',p:()=>[ccs.st.tcc.ok+ccs.dr.tc.ok,25]},
+ {id:'nopeek',t:'Ohne Spicken',d:'Einen Schuh mit verborgenem Count gespielt, ohne nachzusehen',r:'g',ic:'eyeoff',ok:()=>cnt('nopeek')>=1},
+ {id:'ins10',t:'Versicherungsmakler',d:'10 Versicherungs-Entscheidungen richtig',r:'s',ic:'shield',g:'10',p:()=>[cnt('ins'),10]},
+ {id:'dev50',t:'Abweichler',d:'50 Abweichungen richtig gespielt',r:'g',ic:'pm',g:'50',p:()=>[cnt('dev'),50]},
+ {id:'bj10',t:'Naturtalent',d:'10 Blackjacks bekommen',r:'b',ic:'bj',g:'10',p:()=>[cnt('bj'),10]},
+ {id:'dbj10',t:'Pechvogel',d:'10-mal Dealer-Blackjack kassiert',r:'b',ic:'umbrella',g:'10',p:()=>[cnt('dbj'),10]},
+ {id:'stoic50',t:'Stoiker',d:'50 Hände richtig gespielt – und trotzdem verloren',r:'s',ic:'mountain',g:'50',p:()=>[cnt('stoic'),50]},
+ {id:'split4',t:'Vierling',d:'Eine Hand in 4 Hände gesplittet',r:'s',ic:'split4',ok:()=>cnt('split4')>=1},
+ {id:'broke',t:'Pleite',d:'Konto unter 5 $ – passiert den Besten',r:'b',ic:'wallet',ok:()=>cnt('broke')>=1},
+ {id:'rich',t:'Highroller',d:'Kontostand von 5.000 $',r:'g',ic:'gem',g:'5.000 $',ok:()=>cnt('rich')>=1},
+ {id:'hotd7',t:'Tägliche Dosis',d:'7-mal die Hand des Tages richtig',r:'s',ic:'sun',g:'7',p:()=>[cnt('hotd'),7]},
+ {id:'night',t:'Nachteule',d:'Zwischen 0 und 4 Uhr gespielt',r:'b',ic:'moon',ok:()=>cnt('night')>=1},
+ {id:'place',t:'Quereinsteiger',d:'Einstufungstest mit Level 40 oder mehr',r:'g',ic:'stairs',ok:()=>lv.placed>=40},
+ {id:'fb100',t:'Gratis-Fan',d:'100 Hände Free Bet Blackjack',r:'b',ic:'gift',g:'100',p:()=>[cnt('fb'),100]},
+ {id:'bots100',t:'Teamplayer',d:'100 Runden mit Mitspielern',r:'b',ic:'people',g:'100',p:()=>[cnt('bots'),100]},
+ /* geheime Abzeichen */
+ {id:'x777',t:'Lucky Seven',d:'21 aus genau drei Siebenen',r:'x',ic:'seven',ok:()=>cnt('x777')>=1},
+ {id:'xrebel',t:'Rebell',d:'Zehner gesplittet – und beide Hände gewonnen',r:'x',ic:'swords',ok:()=>cnt('xrebel')>=1},
+ {id:'xcharlie',t:'Fünf-Karten-Wunder',d:'21 mit fünf oder mehr Karten',r:'x',ic:'fan5',ok:()=>cnt('xcharlie')>=1},
+ {id:'xallin',t:'Alles oder nichts',d:'Mit dem Tischlimit von 500 $ eine Hand gewonnen',r:'x',ic:'stack',ok:()=>cnt('xallin')>=1},
+ {id:'xbj2',t:'Doppelschlag',d:'Zwei Blackjacks in zwei Runden hintereinander',r:'x',ic:'sparkle',ok:()=>cnt('xbj2')>=1},
+ {id:'xf13',t:'Schwarze Katze',d:'An einem Freitag, dem 13., gespielt',r:'x',ic:'cat',ok:()=>cnt('xf13')>=1},
+ {id:'xavatar',t:'Identitätskrise',d:'10-mal das Profilbild gewechselt',r:'x',ic:'mask',ok:()=>cnt('avch')>=10},
+ {id:'xphoenix',t:'Phönix',d:'Vom Konto unter 100 $ ohne Nachladen zurück auf 2.000 $',r:'x',ic:'phoenix',ok:()=>cnt('xphoenix')>=1},
+ {id:'xanchor',t:'Nervenstark',d:'8 Runden in Folge verloren – und weitergespielt',r:'x',ic:'anchor',ok:()=>cnt('xanchor')>=1}
 ];
-const TIER={b:['#d39a63','#6b3d18','#b5563a'],s:['#dfe4ea','#4f5864','#4b74b8'],g:['#f4cd57','#6e5000','#c0342c'],p:['#a9ecff','#155366','#6a3fb8']};
+const TRANK={x:5,p:4,g:3,s:2,b:1};
+const TNAME={b:'Bronze',s:'Silber',g:'Gold',p:'Legende',x:'Geheim'};
+/* beste Abzeichen zuerst: Stufe, dann neueste */
+const bestBadges=()=>BADGES.filter(b=>lv.badges[b.id]).sort((a,b)=>TRANK[b.r]-TRANK[a.r]||String(lv.badges[b.id]).localeCompare(String(lv.badges[a.id])));
+const bName=(b,on)=>b.r==='x'&&!on?'???':b.t;
+/* Symbole (24er-Raster, Linien) */
+const starP=(x,y,R,r=R*.45)=>{let p='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;p+=(i?'L':'M')+(x+q*Math.cos(a)).toFixed(2)+' '+(y+q*Math.sin(a)).toFixed(2)}return p+'z'};
+const ICONS={
+ card:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8l2.6 4-2.6 4-2.6-4z" fill="currentColor"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>',
+ checks:'<path d="M2.5 12.5l4 4L15 8M10 15.5l1 1L21.5 8" stroke-width="2.6"/>',
+ cog:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+ flame:'<path d="M12 21.5c-4 0-6.5-2.6-6.5-6.2 0-3.6 3-5.4 3.6-9.3 2.6 1.6 4 3.7 4.2 6 .9-.9 1.4-2.1 1.5-3.4 2.4 1.9 3.7 4.3 3.7 6.9 0 3.5-2.5 6-6.5 6z" fill="currentColor" fill-opacity=".25"/>',
+ bolt:'<path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z" fill="currentColor"/>',
+ robot:'<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4.5V8M9 13h.01M15 13h.01M9.5 16.5h5" stroke-width="2.4"/><circle cx="12" cy="3.5" r="1.3" fill="currentColor"/>',
+ chip:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+ up:'<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" stroke-width="2.8"/>',
+ grid:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>',
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+ eyeoff:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16" stroke-width="2.6"/>',
+ div:'<path d="M5 12h14" stroke-width="2.8"/><circle cx="12" cy="6.3" r="1.9" fill="currentColor" stroke="none"/><circle cx="12" cy="17.7" r="1.9" fill="currentColor" stroke="none"/>',
+ target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+ crown:'<path d="M3.5 17.5h17l1-11-5.5 4.5L12 4l-4 7-5.5-4.5z" fill="currentColor" fill-opacity=".3"/><path d="M4 21h16"/>',
+ stars3:`<path d="${starP(12,7,4.6)}${starP(6,16.5,4.2)}${starP(18,16.5,4.2)}" fill="currentColor" stroke="none"/>`,
+ star:`<path d="${starP(12,12.5,9.5)}" fill="currentColor" fill-opacity=".3"/>`,
+ flag:'<path d="M6 21V3.5M6 4.5h11.5l-2.5 4 2.5 4H6" fill="currentColor" fill-opacity=".25"/>',
+ cal:'<rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="M8.5 14.5l2.2 2.2 4.5-4.5"/>',
+ watch:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M12 13.5l3 2M10 2.5h4M18.5 6.5l1.5-1.5"/>',
+ cards:'<rect x="3.5" y="6" width="9" height="13" rx="1.5" transform="rotate(-12 8 12.5)"/><rect x="11.5" y="5" width="9" height="13" rx="1.5" transform="rotate(10 16 11.5)"/>',
+ rocket:'<path d="M12 2.5c3.5 2.5 5 6 5 10l-2 3.5H9l-2-3.5c0-4 1.5-7.5 5-10z"/><circle cx="12" cy="9.5" r="1.8"/><path d="M9 17l-2.5 4M15 17l2.5 4M12 18v3.5"/>',
+ shield:'<path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+ pm:'<path d="M12 4v9M7.5 8.5h9M7 19h10" stroke-width="2.8"/>',
+ bj:'<rect x="3.5" y="4.5" width="10" height="14" rx="1.6" transform="rotate(-9 8.5 11.5)"/><rect x="10.5" y="5.5" width="10" height="14" rx="1.6" transform="rotate(9 15.5 12.5)"/><path d="M15.6 9.2l2.2 3.4-2.2 3.4-2.2-3.4z" fill="currentColor"/>',
+ umbrella:'<path d="M3 12a9 9 0 0118 0z" fill="currentColor" fill-opacity=".25"/><path d="M12 12v6.5a2 2 0 01-4 0M12 2.5v1"/>',
+ mountain:'<path d="M2.5 19.5L9 8l4 6 2.5-3.5 6 9z" fill="currentColor" fill-opacity=".25"/><path d="M7.3 11l1.7 1.5 1.5-1.2"/>',
+ split4:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+ wallet:'<path d="M4 7.5h14.5a1.5 1.5 0 011.5 1.5v9.5a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18.5V6a2 2 0 012-2h10"/><path d="M16 14h.01" stroke-width="3"/>',
+ gem:'<path d="M7 4h10l4 5-9 11.5L3 9z" fill="currentColor" fill-opacity=".2"/><path d="M3 9h18M9.5 4L8 9l4 11.5L16 9l-1.5-5"/>',
+ sun:'<circle cx="12" cy="12" r="4.2" fill="currentColor" fill-opacity=".3"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+ moon:'<path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z" fill="currentColor" fill-opacity=".25"/><path d="M16 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" fill="currentColor"/>',
+ stairs:'<path d="M3 20.5h5v-5h5v-5h5v-5h3"/><path d="M13 4.5l4-1.5 1.5 4"/>',
+ gift:'<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12M12 8.5c-1-3-5.5-4-5.5-1.5S12 8.5 12 8.5zM12 8.5c1-3 5.5-4 5.5-1.5S12 8.5 12 8.5z"/>',
+ people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.5 0 4.2 1.6 4.6 4.5"/>',
+ seven:'<text x="12" y="16.5" text-anchor="middle" font-size="11" font-weight="900" fill="currentColor" stroke="none" font-family="Rubik,sans-serif" letter-spacing="-.5">777</text>',
+ swords:'<path d="M4 4l11 11M13 17l4-4M16.5 16.5L20 20M20 4L9 15M7 13l4 4M7.5 16.5L4 20" stroke-width="2.4"/>',
+ fan5:[-28,-14,0,14,28].map(a=>`<rect x="9" y="3.5" width="6" height="11" rx="1" transform="rotate(${a} 12 19)"/>`).join(''),
+ stack:'<ellipse cx="12" cy="6.5" rx="7.5" ry="2.5"/><path d="M4.5 6.5V10c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V6.5M4.5 10v3.5c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V10M4.5 13.5V17c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-3.5"/>',
+ sparkle:'<path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z" fill="currentColor"/><path d="M18 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor"/>',
+ cat:'<path d="M5 20.5v-9L4 4.5l4.5 3h7l4.5-3-1 7v9z" fill="currentColor" stroke="none"/><path d="M9 12.5h.01M15 12.5h.01" stroke="#ffe066" stroke-width="2.6"/>',
+ mask:'<path d="M4 5h16v6c0 5-3.5 8.5-8 8.5S4 16 4 11z"/><path d="M8 10.5h2M14 10.5h2M9 15c1.8 1.4 4.2 1.4 6 0"/>',
+ phoenix:'<path d="M12 21c-2.5 0-4-1.7-4-4 0-2.6 2.4-3.6 2.4-6.4 2 1 3.3 2.8 3.3 4.7.6-.6 1-1.4 1-2.3 1.4 1.2 1.3 2.6 1.3 4 0 2.3-1.5 4-4 4z" fill="currentColor" fill-opacity=".3"/><path d="M8.5 15C5 14.5 3 11.5 2.5 7.5c2 1.6 3.6 2 5.2 1.8M15.5 15c3.5-.5 5.5-3.5 6-7.5-2 1.6-3.6 2-5.2 1.8"/>',
+ anchor:'<circle cx="12" cy="5" r="2"/><path d="M12 7v13.5M7.5 11h9M4.5 13.5c0 4 3.5 7 7.5 7s7.5-3 7.5-7"/>',
+ q:'<path d="M8.8 8.8a3.3 3.3 0 116 1.9c-1.2 1-2.8 1.7-2.8 3.6" stroke-width="3"/><path d="M12 18.6h.01" stroke-width="3.6"/>'
+};
+/* Farben je Stufe: Licht, Mitte, Dunkel, Band 1/2, Symbol */
+const TIER={b:['#ffd1a6','#c27a42','#5e2f10','#b5563a','#7c3320','#4a230b'],
+ s:['#ffffff','#bcc6d2','#3f4955','#3f6fc0','#24467f','#25303c'],
+ g:['#fff4b0','#efbb2c','#6a4700','#d8342c','#8e1f1a','#5a3a00'],
+ p:['#e4fdff','#5fd0ff','#3a1f8f','#8a5cf0','#4a23a8','#170c4a'],
+ x:['#ff8ce6','#6c1ab8','#12041f','#2a0d40','#000000','#ffe8fb']};
+const GRAY=['#6b7671','#454f4b','#262e2b','#3d4743','#2c3431','#87918c'];
+let MID=0;
+const ring=(n,R,r,cx=32,cy=35)=>{let p='';for(let i=0;i<n*2;i++){const a=-Math.PI/2+i*Math.PI/n,q=i%2?r:R;p+=(i?'L':'M')+(cx+q*Math.cos(a)).toFixed(1)+' '+(cy+q*Math.sin(a)).toFixed(1)}return p+'z'};
+const SH={ /* Formen (Mitte 32/35) */
+ gear:ring(12,21,18.6), burst:ring(16,27,20.5), hex:'M32 12l19.5 11.5v23L32 58 12.5 46.5v-23z', dia:'M32 10.5c1.6 0 2.6.6 3.8 1.8l19 19c2.4 2.4 2.4 5 0 7.4l-19 19c-2.4 2.4-5.2 2.4-7.6 0l-19-19c-2.4-2.4-2.4-5 0-7.4l19-19c1.2-1.2 2.2-1.8 3.8-1.8z'
+};
 function medal(b,on){
- const[c,dk,rb]=TIER[b.r],g=b.g;
- return`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 1h8l5 13h-8z" fill="${on?rb:'#3a4440'}"/><path d="M34 1h-8l-5 13h8z" fill="${on?rb:'#3a4440'}" opacity=".85"/><circle cx="24" cy="29" r="16" fill="${on?c:'#3a4440'}" stroke="${on?dk:'#26302c'}" stroke-width="2.5"/><circle cx="24" cy="29" r="12" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.2"/><text x="24" y="${g.length>2?32.5:34}" text-anchor="middle" font-size="${g.length>3?8:g.length>2?10:13}" font-weight="800" fill="${on?dk:'#76817c'}" font-family="Rubik,sans-serif">${g}</text></svg>`;
+ const id='md'+(++MID),T=b.r,C=on?TIER[T]:GRAY,[a,c,d,r1,r2,ic]=C,sec=T==='x'&&!on;
+ const grad=`<defs><radialGradient id="${id}" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></radialGradient></defs>`;
+ const rib=`<path d="M19 1h10l4.5 15h-10z" fill="${r1}"/><path d="M45 1H35l-4.5 15h10z" fill="${r2}"/><path d="M19 1h10l1 3.5H20z" fill="#fff" opacity=".18"/>`;
+ let body='';
+ if(T==='b')body=rib+`<circle cx="32" cy="35" r="19" fill="url(#${id})" stroke="${d}" stroke-width="2.5"/><circle cx="32" cy="35" r="15" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/>`;
+ else if(T==='s')body=rib+`<path d="${SH.gear}" fill="url(#${id})" stroke="${d}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="32" cy="35" r="15" fill="none" stroke="${d}" stroke-opacity=".5" stroke-width="1.4"/><circle cx="32" cy="35" r="13.4" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>`;
+ else if(T==='g')body=rib+`<path d="${SH.burst}" fill="${on?c:GRAY[1]}" opacity=".75"/>`
+  +[-1,1].map(s=>[0,1,2,3,4].map(k=>{const an=(200-k*26)*Math.PI/180,x=32+s*-23*Math.cos(an),y=35+23*Math.sin(an)*-1;return`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="2.2" ry="4.2" transform="rotate(${(s*(k*26-110)).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${on?'#4f9a3c':GRAY[0]}"/>`}).join('')).join('')
+  +`<circle cx="32" cy="35" r="17.5" fill="url(#${id})" stroke="${d}" stroke-width="2.6"/><circle cx="32" cy="35" r="14" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/><path d="${starP(32,14.5,4.2)}" fill="${on?'#fff6c8':GRAY[0]}" stroke="${d}" stroke-width="1"/>`;
+ else if(T==='p')body=`<path d="M13 28C5 27 1.5 21 1 13c4 4 8 5.5 12.5 5.5M13.5 38C6 39 2.5 35 1.5 29c4 2.5 8 3 12 2.5" fill="${on?'#bfeaff':GRAY[0]}" stroke="${d}" stroke-width="1.2" stroke-linejoin="round"/><path d="M51 28c8-1 11.5-7 12-15-4 4-8 5.5-12.5 5.5M50.5 38c7.5 1 11-3 12-9-4 2.5-8 3-12 2.5" fill="${on?'#bfeaff':GRAY[0]}" stroke="${d}" stroke-width="1.2" stroke-linejoin="round"/>`
+  +(on?`<path d="${SH.hex}" fill="none" stroke="${c}" stroke-opacity=".45" stroke-width="6"/>`:'')
+  +`<path d="${SH.hex}" fill="url(#${id})" stroke="${on?'#ffffff':d}" stroke-width="2.2" stroke-linejoin="round"/><path d="M32 17l15.5 9v18L32 53 16.5 44V26z" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1"/>`
+  +`<path d="M24 11.5l2.5-6 3 4 2.5-5.5 2.5 5.5 3-4 2.5 6z" fill="${on?'#ffd54a':GRAY[0]}" stroke="${on?'#8a5a00':d}" stroke-width="1" stroke-linejoin="round"/>`
+  +(on?`<path d="${starP(53,52,3.2,1.1)}${starP(10,50,2.4,.8)}${starP(56,8,2.2,.8)}" fill="#fff"/>`:'');
+ else body=(on?`<path d="${SH.dia}" fill="none" stroke="${a}" stroke-opacity=".35" stroke-width="7"/>`:'')
+  +`<path d="${SH.dia}" fill="url(#${id})" stroke="${on?a:d}" stroke-width="2.4"/><path d="M32 17l18 18-18 18-18-18z" fill="none" stroke="${on?'#7dffcf':GRAY[0]}" stroke-opacity="${on?.8:.5}" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>`
+  +(on?`<circle cx="32" cy="10.5" r="2" fill="#7dffcf"/><circle cx="56.5" cy="35" r="2" fill="#ff8ce6"/><circle cx="7.5" cy="35" r="2" fill="#ff8ce6"/><path d="${starP(52,13,2.6,.9)}${starP(12,57,2.2,.8)}" fill="#fff"/>`:'');
+ const icon=`<g transform="translate(22 25) scale(.8333)" fill="none" stroke="${ic}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" color="${ic}">${ICONS[sec?'q':b.ic]||''}</g>`;
+ const band=b.g&&!sec?`<rect x="${32-Math.max(9,b.g.length*2.6)}" y="51" width="${2*Math.max(9,b.g.length*2.6)}" height="10" rx="3" fill="${T==='x'||T==='p'?d:r2}" stroke="${on?a:GRAY[0]}" stroke-opacity=".6" stroke-width=".8"/><text x="32" y="58.6" text-anchor="middle" font-size="7.4" font-weight="800" fill="#fff" font-family="Rubik,sans-serif">${b.g}</text>`:'';
+ return`<svg viewBox="0 0 64 64" aria-hidden="true" class="md md-${T}${on?' on':''}">${grad}${body}${icon}${band}</svg>`;
 }
 function lxBadges(){
  const got=[];
  for(const b of BADGES){if(lv.badges[b.id])continue;const ok=b.ok?b.ok():(x=>x[0]>=x[1])(b.p());if(ok){lv.badges[b.id]=today();got.push(b)}}
  if(!got.length)return;lvSave();
- got.forEach((b,i)=>setTimeout(()=>{toast(`<span class="tm">${medal(b,true)}</span><span><small>Abzeichen freigeschaltet</small><b>${b.t}</b></span>`,'badge');snd('badge')},i*900));
- if(sheetOpen&&sheetOpen.id==='sh-prof')profUI();
+ got.forEach((b,i)=>setTimeout(()=>{toast(`<span class="tm">${medal(b,true)}</span><span><small>${b.r==='x'?'Geheimes Abzeichen entdeckt!':'Abzeichen freigeschaltet · '+TNAME[b.r]}</small><b>${b.t}</b></span>`,'badge t-'+b.r);snd(b.r==='x'||b.r==='p'?'unlock':'badge');if(b.r==='x'||b.r==='p')confetti()},i*900));
+ if(sheetOpen&&sheetOpen.id==='sh-prof')profUI();if(app==='learn'&&!LX)learnUI();
 }
 
 /* ---- Sound und Effekte ---- */
@@ -360,8 +455,9 @@ Object.assign(SND,{
  fail:t=>{tone(t,392,.2,'triangle',.09,330);tone(t+.18,311,.38,'triangle',.09,233)},
  streak:t=>{noise(t,.35,900,.14);tone(t+.05,660,.15,'triangle',.08);tone(t+.15,990,.3,'triangle',.08)}
 });
-function toast(html,cls){
+function toast(html,cls,fn){
  const t=document.createElement('div');t.className='toast'+(cls?' '+cls:'');t.innerHTML=html;$('toasts').appendChild(t);
+ if(fn){t.classList.add('tap');t.setAttribute('role','button');t.tabIndex=0;t.onclick=()=>{t.remove();fn()};t.onkeydown=e=>{if(e.key==='Enter'){t.remove();fn()}}}
  while($('toasts').children.length>3)$('toasts').firstChild.remove();
  setTimeout(()=>t.classList.add('out'),3000);setTimeout(()=>t.remove(),3500);
 }
@@ -493,7 +589,7 @@ function lxMove(ok,g){
  const cat=g.dev?'dev':g.key?(g.key[0]==='x'?'sit':g.key.split(':')[0]):null;
  if(cat)skPush(cat,ok);
  if(ok){inc('ok');if(g.dev)inc('dev');const ev=Object.values(g.r).map(x=>x.ev).sort((x,y)=>y-x),gap=ev.length>1?ev[0]-ev[1]:1;xpAdd(10+(gap<.02?10:gap<.06?5:0))}
- if(new Date().getHours()<4)inc('night');
+ const nw=new Date();if(nw.getHours()<4)inc('night');if(nw.getDay()===5&&nw.getDate()===13)inc('xf13');
  if(LX&&LX.cur){const S=LX.cur;S.mv.n++;if(ok)S.mv.ok++;else S.err++;
   if(round&&round.quick){S.n++;const dt=performance.now()-round.t0;S.t+=Math.min(dt,15000);S.tn++}
   lbarUI()}
@@ -509,6 +605,15 @@ function lxRound(){
  if(r.cc&&r.bots&&r.bots.length)inc('bots');
  if(r.moves.length&&r.moves.every(m=>m.ok)&&hs.reduce((a,h)=>a+(h.net||0),0)<0)inc('stoic');
  if(bank.bal<MIN_BET)inc('broke');if(bank.bal>=5000)inc('rich');
+ /* geheime Abzeichen */
+ const tot=h=>handVal(vals(h.cs))[0];
+ if(hs.some(h=>h.cs.length===3&&h.cs.every(c=>c.v===7)))inc('x777');
+ if(hs.length>=2&&hs.every(h=>h.cs[0].v===10&&h.res==='win'))inc('xrebel');
+ if(hs.some(h=>h.cs.length>=5&&tot(h)===21))inc('xcharlie');
+ if(r.bet>=500&&hs.some(h=>h.base>=500&&h.net>0))inc('xallin');
+ const bj=hs.some(h=>h.res==='bj');if(bj&&lv.c.bjPrev)inc('xbj2');lv.c.bjPrev=bj?1:0;
+ if(r.bet>0){const lost=hs.reduce((a,h)=>a+(h.net||0),0)<0;lv.c.lrow=lost?cnt('lrow')+1:0;if(cnt('lrow')>=8)inc('xanchor')}
+ if(app==='game'&&!r.quick){if(bank.bal<100)lv.c.low=1;else if(bank.bal>=2000&&lv.c.low){inc('xphoenix');lv.c.low=0}}
  lvSave();lxBadges();
  if(LX&&LX.cur&&(LX.cur.k==='g'||LX.cur.k==='t')){const S=LX.cur;S.n++;lbarUI();if(S.sp.n&&S.n>=S.sp.n){S.ending=true;lxWaitEnd()}}
 }
@@ -683,24 +788,69 @@ function hotdHand(){
 }
 function hotdHTML(){
  const H=hotdHand(),h=H.h,done=lv.hotd===H.d,opts=['H','S'].concat(h.sit?[]:['D']).concat(h.t==='pair'?['P']:[]).concat(!h.sit&&H.r.sur?['R']:[]);
- return`<div class="hotd"><div class="hh"><b>Hand des Tages</b><small>${done?'Morgen gibt es eine neue':'+20 XP'}</small></div>
+ return`<div class="hotd${done?'':' fresh'}"><div class="hh"><b>Hand des Tages${done?'':' <i class="hnew">Neu</i>'}</b><small>${done?'Morgen gibt es eine neue':'+20 XP'}</small></div>
  <div class="hc"><div class="hcs"><small>Dealer</small><div class="mini">${cardHTML(H.up)}</div></div><div class="hcs"><small>Du</small><div class="mini">${H.cards.map(c=>cardHTML(c)).join('')}</div></div></div>
  ${done?`<p class="hres2 ${lv.hotdOk?'ok':'no'}"><b>${lv.hotdOk?'✓ Richtig: '+N[H.ans]:'✕ Richtig wäre '+N[H.ans]}</b> – ${H.rule}</p>`:`<div class="hopts">${opts.map(a=>`<button type="button" class="${a}" data-hotd="${a}">${N[a]}</button>`).join('')}</div>`}</div>`;
 }
 function hotdAns(a){
  const H=hotdHand();if(lv.hotd===H.d)return;const ok=a===H.ans;
  lv.hotd=H.d;lv.hotdOk=ok;if(ok){inc('hotd');xpAdd(20)}
- snd(ok?'ok':'no');lvSave();learnUI();lxBadges();
+ snd(ok?'ok':'no');lvSave();learnUI();lxBadges();newUI();metaSet('hotd-done',H.d);
 }
+/* ---- Erinnerung an die Hand des Tages ----
+   In der App: Toast beim Öffnen / nach Mitternacht, goldener Punkt am Menü, „Neu“ auf der Karte.
+   Als Mitteilung (freiwillig): Erlaubnis + Periodic Background Sync (installierte App, v. a. Chrome/Android) – sw.js zeigt
+   dann einmal am Tag eine Mitteilung, ohne Server. Solange die App offen ist, kommt sie zusätzlich um Mitternacht. */
+const hotdOpen=()=>lv.hotd!==today();
+function metaSet(k,v){try{if(window.caches)caches.open('bjt-meta').then(c=>c.put('meta/'+k,new Response(String(v)))).catch(()=>{})}catch(e){}}
+function hotdRemind(){
+ newUI();if(!hotdOpen()||lv.hotdN===today()||LX)return;
+ lv.hotdN=today();lvSave();
+ setTimeout(()=>toast(`<span class="tm hdi">${ICONS_SUN}</span><span><small>Neue Hand des Tages · +20 XP</small><b>Eine neue Hand wartet auf dich</b></span>`,'goal hd',()=>{if(app!=='learn')setApp('learn');setTimeout(()=>{const h=document.querySelector('.hotd');if(h)h.scrollIntoView({behavior:RM()?'auto':'smooth',block:'center'})},80)}),700);
+}
+const ICONS_SUN='<svg viewBox="0 0 24 24" fill="none" stroke="#ffd34d" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="#ffd34d" fill-opacity=".35"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>';
+let dayNow=today(),midT=null;
+function dayCheck(){
+ if(today()===dayNow)return;dayNow=today();hotdC=null;
+ if(app==='learn'&&!LX)learnUI();
+ if(lv.notif&&window.Notification&&Notification.permission==='granted'&&hotdOpen()&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('Neue Hand des Tages',{body:'Eine neue Hand wartet auf dich – richtig gespielt gibt es 20 XP.',icon:'icons/icon-192.png',tag:'hotd'})).catch(()=>{});
+ hotdRemind();
+}
+function midnight(){clearTimeout(midT);const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,5);midT=setTimeout(()=>{dayCheck();midnight()},Math.min(m-n,2147e6))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)dayCheck()});
+const NOTIF_OK=()=>'Notification' in window&&'serviceWorker' in navigator&&location.protocol.startsWith('http');
+function notifHTML(){
+ const on=lv.notif&&NOTIF_OK()&&Notification.permission==='granted',den=NOTIF_OK()&&Notification.permission==='denied';
+ return`<div class="notif"><p class="tnote">${!NOTIF_OK()?'Dieses Gerät bzw. dieser Browser kann keine Mitteilungen anzeigen. Eine neue Hand des Tages siehst du beim Öffnen der App.'
+  :den?'Mitteilungen sind für diese Seite blockiert. Du kannst sie in den Einstellungen deines Browsers erlauben.'
+  :on?`Du bekommst eine Mitteilung, sobald es eine neue Hand des Tages gibt${lv.notifBg?'':' – solange die App geöffnet ist. Als installierte App (Chrome, Android) auch im Hintergrund'}.`
+  :'Lass dich erinnern, wenn es eine neue Hand des Tages gibt. Die Mitteilung kommt direkt vom Gerät, ohne Server.'}</p>
+  ${NOTIF_OK()&&!den?`<button type="button" class="reset${on?'':' hi'}" data-notif aria-pressed="${on}">${on?'Erinnerung ausschalten':'Erinnerung einschalten'}</button>`:''}</div>`;
+}
+async function notifToggle(){
+ if(!NOTIF_OK())return;
+ if(lv.notif&&Notification.permission==='granted'){lv.notif=false;lv.notifBg=false;lvSave();try{const r=await navigator.serviceWorker.ready;if(r.periodicSync)await r.periodicSync.unregister('hotd')}catch(e){}profUI();toast('Erinnerung ausgeschaltet');return}
+ let p=Notification.permission;if(p==='default'){try{p=await Notification.requestPermission()}catch(e){}}
+ if(p!=='granted'){profUI();toast('Ohne Erlaubnis kann die App nicht erinnern.','lock');return}
+ lv.notif=true;lv.notifBg=false;
+ try{const r=await navigator.serviceWorker.ready;if(r.periodicSync){await r.periodicSync.register('hotd',{minInterval:6*3600e3});lv.notifBg=true}}catch(e){}
+ lvSave();metaSet('hotd-done',lv.hotd||'');profUI();snd('ok');toast(`<span class="tm hdi">${ICONS_SUN}</span><span><small>Erinnerung ist an</small><b>${lv.notifBg?'Auch wenn die App geschlossen ist':'Solange die App geöffnet ist'}</b></span>`,'goal');
+}
+midnight();
 
 /* ---- Lernpfad-Bildschirm ---- */
 function nextNode(){for(let k=2;k<=100;k++)if(!lv.done[k])return k;return 0}
 const lvP=()=>lv.lvl>=100?1:Math.min(1,Math.max(0,(lv.xp-XPT(lv.lvl))/XPN(lv.lvl)));
+function heroBadges(){
+ const top=bestBadges(),n=top.length;
+ if(!n)return`<span class="hbdg none">Noch keine Abzeichen – das erste gibt es für den ersten richtigen Zug</span>`;
+ return`<span class="hbdg" aria-label="${n} Abzeichen, die besten: ${top.slice(0,6).map(b=>b.t).join(', ')}">${top.slice(0,6).map(b=>`<i class="t-${b.r}">${medal(b,true)}</i>`).join('')}${n>6?`<em>+${n-6}</em>`:''}</span>`;
+}
 function learnUI(){
  const el=$('learn');if(!el)return;
  const Lv=lv.lvl,p=lvP(),nx=nextNode(),play=nx&&nx<=Lv+1;
  const dx=lv.day.d===today()?lv.day.xp:0,goalP=Math.min(1,dx/lv.goal),sn=streakNow(),C=2*Math.PI*22;
- el.innerHTML=`<button type="button" class="lhero" data-prof aria-label="Profil öffnen"><span class="lav big">${avSVG(lv.av)}</span><span class="lht"><small>${lv.name?esc(lv.name):'Spieler'} · ${rankOf(Lv)}</small><b>Level ${Lv}</b><span class="xpbar"><i style="width:${(p*100).toFixed(1)}%"></i></span><small>${Lv>=100?'Höchstes Level erreicht':`${lv.xp-XPT(Lv)} / ${XPN(Lv)} XP bis Level ${Lv+1}`}</small></span></button>
+ el.innerHTML=`<button type="button" class="lhero" data-prof aria-label="Profil öffnen"><span class="lav big">${avSVG(lv.av)}</span><span class="lht"><small>${lv.name?esc(lv.name):'Spieler'} · ${rankOf(Lv)}</small><b>Level ${Lv}</b><span class="xpbar"><i style="width:${(p*100).toFixed(1)}%"></i></span><small>${Lv>=100?'Höchstes Level erreicht':`${lv.xp-XPT(Lv)} / ${XPN(Lv)} XP bis Level ${Lv+1}`}</small>${heroBadges()}</span></button>
  <div class="lrow"><div class="lgoal"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" class="tr"/><circle cx="26" cy="26" r="22" class="fg" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C*(1-goalP)).toFixed(1)}"/></svg><span><b>${dx}/${lv.goal} XP</b><small>Tagesziel${goalP>=1?' geschafft':''}</small></span></div>
  <div class="lstreak ${sn?'on':''}"><span class="fl">${FLAME}</span><span><b>${sn} ${sn===1?'Tag':'Tage'}</b><small>in Folge</small></span></div></div>
  ${nx?`<button type="button" class="deal lnext" ${play?`data-node="${nx}"`:'data-free'}><small>${play?(L[nx].exam?'Prüfung · ':'Weiter · ')+'Level '+nx:'Noch '+(XPT(nx-1)-lv.xp)+' XP bis Level '+(nx-1)}</small><span>${play?L[nx].t:'Frei spielen und XP sammeln'}</span></button>`:`<p class="ldone">Alle Lektionen geschafft – du bist Großmeister! Hol dir die restlichen Sterne.</p>`}
@@ -762,7 +912,7 @@ function lxModeUI(){
   if(lk&&!i){i=document.createElement('i');i.className='lockb';(b.querySelector('b')||b).appendChild(i)}if(i){i.hidden=!lk;i.innerHTML=LOCK+' Level '+need}};
  document.querySelectorAll('#menu [data-app]').forEach(b=>set(b,b.dataset.app==='learn'?1:modeNeed(b.dataset.app,b.dataset.v)));
  document.querySelectorAll('#qvar button').forEach(b=>set(b,modeNeed('quick',b.dataset.v)));
- lvBtnUI();
+ lvBtnUI();newUI();
 }
 
 /* ---- Tisch-Design ---- */
@@ -778,30 +928,43 @@ function profStats(){
  const q=x=>x.n?Math.round(x.ok/x.n*100)+' %':'–',chk={n:ccs.st.chk.n+ccs.st.tcc.n,ok:ccs.st.chk.ok+ccs.st.tcc.ok};
  return[[lv.lvl,'Level'],[st.n?Math.round(st.ok/st.n*100)+' %':'–','Trefferquote'],[num(cnt('ok')),'Richtige Entscheidungen'],[st.best,'Beste Serie'],[st.qn?secs(st.qt/st.qn):'–','Ø Antwortzeit'],[totStars(),'Sterne'],[Object.keys(lv.badges).length+'/'+BADGES.length,'Abzeichen'],[lv.streak.best,'Längste Tage-Serie'],[ccs.dr.deck.best?secs(ccs.dr.deck.best):'–','Bestzeit Deck'],[q(chk),'Count-Abfragen richtig']];
 }
-let avOpen=false;
+let avOpen=false,bdOpen=false;
+function badgeOrder(){
+ const got=bestBadges(),pr=b=>{if(b.p){const x=b.p();return Math.min(1,x[0]/x[1])}return 0};
+ const open=BADGES.filter(b=>!lv.badges[b.id]&&b.r!=='x').sort((a,b)=>pr(b)-pr(a)||TRANK[a.r]-TRANK[b.r]);
+ return got.concat(open,BADGES.filter(b=>!lv.badges[b.id]&&b.r==='x'));
+}
+const lockOv=()=>`<span class="lko" aria-hidden="true">${LOCK}</span>`;
 function profUI(){
  const b=$('profBody'),Lv=lv.lvl,p=lvP(),A=AVS[lv.av]||AVS[0],nb=Object.keys(lv.badges).length,rest=Math.max(0,XPT(Lv+1)-lv.xp);
+ const bl=badgeOrder(),show=bdOpen?bl:bl.slice(0,8),sec=BADGES.filter(x=>x.r==='x'),secN=sec.filter(x=>lv.badges[x.id]).length;
  b.innerHTML=`<div class="phead"><button type="button" class="pav" data-pav aria-expanded="${avOpen}" aria-label="Profilbild ändern">${avSVG(lv.av)}<span class="pedit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg></span></button>
  <div class="pinfo"><label class="pname"><span>Dein Name</span><input id="pName" maxlength="20" value="${esc(lv.name)}" placeholder="Spieler" autocomplete="nickname" spellcheck="false"></label>
  <p class="plv"><b>Level ${Lv}</b> · ${rankOf(Lv)}</p><span class="xpbar"><i style="width:${(p*100).toFixed(1)}%"></i></span><small>${num(lv.xp)} XP${Lv<100?` · noch ${num(rest)} bis Level ${Lv+1}`:''}</small></div></div>
- <p class="avq"><b>${A.n}</b> – „${A.q}“ <button type="button" class="lnk" data-pav>Bild ändern</button></p>
- <div class="avgrid" ${avOpen?'':'hidden'}>${AVS.map((a,i)=>{const ok=avOk(i);return`<button type="button" class="avb${i===lv.av?' on':''}${ok?'':' lk'}" data-av="${i}" aria-pressed="${i===lv.av}" aria-label="${a.n}${ok?'':', ab Level '+a.lv}">${avSVG(i)}<small>${ok?a.n:LOCK+' Level '+a.lv}</small></button>`}).join('')}</div>
+ <p class="avq"><b>${A.n}</b> – „${A.q}“ <button type="button" class="lnk" data-pav>${avOpen?'Fertig':'Bild ändern'}</button></p>
+ <div class="avgrid" ${avOpen?'':'hidden'}>${AVS.map((a,i)=>{const ok=avOk(i);return`<button type="button" class="avb${i===lv.av?' on':''}${ok?'':' lk'}" data-av="${i}" aria-pressed="${i===lv.av}" aria-label="${a.n}${ok?'':', gesperrt bis Level '+a.lv}"><span class="avi">${avSVG(i)}${ok?'':lockOv()}</span><small>${ok?a.n:'Level '+a.lv}</small></button>`}).join('')}</div>
+ <div class="phh"><h3 class="rg">Abzeichen · ${nb}/${BADGES.length}</h3><small>${secN}/${sec.length} geheime</small></div>
+ <div class="bgrid${bdOpen?'':' short'}">${show.map(x=>{const on=!!lv.badges[x.id],pr=!on&&x.p?x.p():null,nm=bName(x,on);return`<button type="button" class="bdg t-${x.r}${on?' on':''}" data-bdg="${x.id}" aria-label="${nm}${on?': '+x.d+', freigeschaltet':x.r==='x'?', geheimes Abzeichen':': '+x.d}">${medal(x,on)}<b>${nm}</b>${pr?`<small>${num(Math.min(pr[0],pr[1]))}/${num(pr[1])}</small>`:on?`<small class="tn">${TNAME[x.r]}</small>`:''}</button>`}).join('')}</div>
+ <button type="button" class="bmore" data-bmore aria-expanded="${bdOpen}">${bdOpen?'Weniger zeigen':`Alle ${BADGES.length} Abzeichen zeigen`}</button>
+ <h3 class="rg">Tisch-Design</h3><p class="tnote">Filz und Kartenrücken – neue Designs gibt es mit steigendem Level.</p>
+ <div class="swl">${FELTS.map(f=>{const ok=Lv>=f[2];return`<button type="button" class="sw${lv.felt===f[0]?' on':''}${ok?'':' lk'}" data-felt="${f[0]}" ${ok?'':'aria-disabled="true"'} style="--a:${f[3]};--b:${f[4]}" aria-pressed="${lv.felt===f[0]}" aria-label="Filz ${f[1]}${ok?'':', gesperrt bis Level '+f[2]}"><span class="avi"><i></i>${ok?'':lockOv()}</span><small>${ok?f[1]:'Level '+f[2]}</small></button>`}).join('')}</div>
+ <div class="swl">${BACKS.map(f=>{const ok=Lv>=f[2];return`<button type="button" class="sw bk${lv.back===f[0]?' on':''}${ok?'':' lk'}" data-back="${f[0]}" ${ok?'':'aria-disabled="true"'} aria-pressed="${lv.back===f[0]}" aria-label="Kartenrücken ${f[1]}${ok?'':', gesperrt bis Level '+f[2]}"><span class="avi"><span class="kb" data-b="${f[0]}"></span>${ok?'':lockOv()}</span><small>${ok?f[1]:'Level '+f[2]}</small></button>`}).join('')}</div>
  <h3 class="rg">Deine Zahlen</h3><div class="stats pstats">${profStats().map(([v,k])=>`<div class="st"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('')}</div>
  <button type="button" class="deal pshare" data-share>Profil als Bild teilen</button>
- <h3 class="rg">Abzeichen · ${nb}/${BADGES.length}</h3><div class="bgrid">${BADGES.map(x=>{const on=!!lv.badges[x.id],pr=!on&&x.p?x.p():null;return`<button type="button" class="bdg${on?' on':''}" data-bdg="${x.id}" aria-label="${x.t}: ${x.d}${on?', freigeschaltet':''}">${medal(x,on)}<b>${x.t}</b>${pr?`<small>${num(Math.min(pr[0],pr[1]))}/${num(pr[1])}</small>`:''}</button>`}).join('')}</div>
  <h3 class="rg">Fähigkeiten</h3><p class="tnote">Deine letzten 50 Antworten je Bereich. Unter 90 % kannst du gezielt üben.</p><div class="skills">${SKILLS.map(([c,t])=>{const s=skOf(c),weak=s.n>=20&&s.p<.9&&(lv.lvl>=MODE_LV.count||!['count','bet','dev'].includes(c));return`<div class="sk"><span>${t}</span><span class="skb"><i class="${s.p>=.95?'hi':s.p<.8?'lo':''}" style="width:${s.n?(s.p*100).toFixed(0):0}%"></i></span><b>${s.n?pct0(s.p):'–'}</b>${weak?`<button type="button" class="skr" data-rev="${c}">Üben</button>`:''}</div>`}).join('')}</div>
- <h3 class="rg">Tisch-Design</h3><div class="swl">${FELTS.map(f=>{const ok=Lv>=f[2];return`<button type="button" class="sw${lv.felt===f[0]?' on':''}" data-felt="${f[0]}" ${ok?'':'aria-disabled="true"'} style="--a:${f[3]};--b:${f[4]}" aria-pressed="${lv.felt===f[0]}" aria-label="Filz ${f[1]}${ok?'':', ab Level '+f[2]}"><i></i><small>${ok?f[1]:'Level '+f[2]}</small></button>`}).join('')}</div>
- <div class="swl">${BACKS.map(f=>{const ok=Lv>=f[2];return`<button type="button" class="sw bk${lv.back===f[0]?' on':''}" data-back="${f[0]}" ${ok?'':'aria-disabled="true"'} aria-pressed="${lv.back===f[0]}" aria-label="Kartenrücken ${f[1]}${ok?'':', ab Level '+f[2]}"><span class="kb" data-b="${f[0]}"></span><small>${ok?f[1]:'Level '+f[2]}</small></button>`}).join('')}</div>
  <h3 class="rg">Tagesziel</h3><fieldset class="seg"><legend class="sr">Tagesziel</legend><div>${[50,100,200,300].map(g=>`<button type="button" data-goal="${g}" aria-pressed="${lv.goal===g}">${g} XP<small>${{50:'locker',100:'normal',200:'ehrgeizig',300:'Profi'}[g]}</small></button>`).join('')}</div></fieldset>
+ <h3 class="rg">Erinnerung</h3>${notifHTML()}
  <h3 class="rg">Daten</h3><p class="tnote">Alles bleibt nur auf diesem Gerät. Mit einer Sicherung nimmst du deinen Fortschritt auf ein anderes Gerät mit.</p>
  <div class="pdata"><button type="button" class="reset" data-exp>Sicherung speichern</button><button type="button" class="reset" data-imp>Sicherung laden</button><button type="button" class="reset" data-place>Einstufungstest</button></div><input type="file" id="impFile" accept="application/json,.json" hidden>`;
 }
 $('profBody').addEventListener('click',e=>{
- const t=e.target.closest('[data-pav],[data-av],[data-share],[data-bdg],[data-rev],[data-felt],[data-back],[data-goal],[data-exp],[data-imp],[data-place]');if(!t)return;
+ const t=e.target.closest('[data-pav],[data-av],[data-share],[data-bdg],[data-bmore],[data-rev],[data-felt],[data-back],[data-goal],[data-exp],[data-imp],[data-place],[data-notif]');if(!t)return;
+ if(t.hasAttribute('data-bmore')){bdOpen=!bdOpen;profUI();if(!bdOpen)$('profBody').querySelector('.bgrid').scrollIntoView({block:'nearest'});return}
+ if(t.hasAttribute('data-notif')){notifToggle();return}
  if(t.hasAttribute('data-pav')){avOpen=!avOpen;profUI();return}
- if(t.dataset.av!==undefined){const i=+t.dataset.av;if(!avOk(i)){toast(`${AVS[i].n} gibt es ab Level ${AVS[i].lv}`,'lock');return}lv.av=i;avOpen=false;lvSave();profUI();lvBtnUI();if(app==='learn')learnUI();snd('chip');return}
+ if(t.dataset.av!==undefined){const i=+t.dataset.av;if(!avOk(i)){toast(`${AVS[i].n} gibt es ab Level ${AVS[i].lv}`,'lock');return}if(lv.av!==i)inc('avch');lv.av=i;avOpen=false;lxBadges();lvSave();profUI();lvBtnUI();if(app==='learn')learnUI();snd('chip');return}
  if(t.hasAttribute('data-share')){shareProfile();return}
- if(t.dataset.bdg){const x=BADGES.find(b=>b.id===t.dataset.bdg),on=lv.badges[x.id];toast(`<span class="tm">${medal(x,!!on)}</span><span><small>${on?'Freigeschaltet am '+on.split('-').reverse().join('.'):'Noch nicht freigeschaltet'}</small><b>${x.t}: ${x.d}</b></span>`,'badge');return}
+ if(t.dataset.bdg){const x=BADGES.find(b=>b.id===t.dataset.bdg),on=lv.badges[x.id];toast(`<span class="tm">${medal(x,!!on)}</span><span><small>${TNAME[x.r]} · ${on?'freigeschaltet am '+on.split('-').reverse().join('.'):'noch nicht freigeschaltet'}</small><b>${!on&&x.r==='x'?'??? – wie man dieses Abzeichen bekommt, bleibt ein Geheimnis.':x.t+': '+x.d}</b></span>`,'badge t-'+x.r);return}
  if(t.dataset.rev){reviewStart(t.dataset.rev);return}
  if(t.dataset.felt){const f=FELTS.find(x=>x[0]===t.dataset.felt);if(lv.lvl<f[2]){toast(`Filz „${f[1]}“ ab Level ${f[2]}`,'lock');return}lv.felt=f[0];lvSave();feltApply();profUI();snd('chip');return}
  if(t.dataset.back){const f=BACKS.find(x=>x[0]===t.dataset.back);if(lv.lvl<f[2]){toast(`Kartenrücken ${f[1]} ab Level ${f[2]}`,'lock');return}lv.back=f[0];lvSave();feltApply();profUI();snd('flip');return}
@@ -864,10 +1027,10 @@ function lxAfterIntro(first,go){
 if(lv.c.ok===undefined)lv.c.ok=st.ok;
 lv.lvl=Math.max(lv.lvl,lvlOf());
 feltApply();
-if(!localStorage.getItem('bjintro')||(app!=='learn'&&lv.lvl<modeNeed(app,app==='game'?vr:app==='quick'?qv:'count'))){app='learn';saveMode()}
+app='learn';saveMode(); /* die App startet immer im Lernpfad */
 modeUI();useVar();stats();bankUI();sndUI();setFb('');
 if(app==='quick')quickNew();else if(app==='count'){phase='idle';ccDrillUI()}else if(app==='learn'){phase='idle';learnUI()}
 renderTable();dockUI();newUI();lvBtnUI();
 if(!localStorage.getItem('bjintro'))showIntro();
 else if(!localStorage.getItem('bjnews3'))showIntro(NEWS3,'bjnews3');
-else{maybeFbIntro();maybeCcIntro()}
+else hotdRemind();
