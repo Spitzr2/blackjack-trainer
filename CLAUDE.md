@@ -2,13 +2,14 @@
 
 Mobile-first Web-App (PWA) zum Lernen und Üben von Blackjack: Lernpfad (Level 1–100, Lektionen, Einstufungstest, Abzeichen, Profil), Tisch (Klassisch, Free Bet, Card Counting mit Hi-Lo), Quick Training, Zähl-Training, einstellbare Tischregeln mit exakt berechneter Strategietabelle und Hausvorteil. UI-Sprache: Deutsch.
 
-**Details zu allen Funktionen, Speicherschlüsseln und zum Rechenmodell: [`docs/FUNKTIONEN.md`](docs/FUNKTIONEN.md).** Vor Arbeiten an einem Bereich den passenden Abschnitt dort lesen; nach Änderungen dort nachziehen. Store-Plan (lokal, nicht im Repo): `PLAN.md`.
+**Details zu allen Funktionen, Speicherschlüsseln und zum Rechenmodell: [`docs/FUNKTIONEN.md`](docs/FUNKTIONEN.md).** Vor Arbeiten an einem Bereich den passenden Abschnitt dort lesen; nach Änderungen dort nachziehen. **Laufendes Vorhaben: Umbau zur Store-App nach `PLAN.md`** (lokal, nicht im Repo). Vor jeder Arbeit daran den Plan lesen, Einstieg und aktueller Stand in Abschnitt 20.
 
 ## Feste Regeln
 
 - Keine Build-Tools, keine externen Abhängigkeiten, **keine Dienste von Drittanbietern** (Google Fonts, CDNs, Analytics) – sonst stimmt der Datenschutzhinweis nicht. Schrift Rubik liegt lokal in `fonts/` (SIL OFL, `fonts/OFL.txt`).
 - Daten nur in `localStorage` (Schlüssel `bj…`) und im Cache `bjt-meta`; kein Server.
 - Repository `Spitzr2/blackjack-trainer` ist **öffentlich**; GitHub Pages aus `main` (https://spitzr2.github.io/blackjack-trainer/), jeder Push ist nach ca. 1 Minute live. Commits unter `Spitzr2` mit GitHub-noreply-Adresse (in `.git/config`) – keine persönlichen Daten committen.
+- Committen ohne Rückfrage erlaubt (deutsche Nachricht, `Co-Authored-By`-Zeile); **pushen nur nach ausdrücklicher Zustimmung**.
 - Nach Änderungen an App-Dateien in `sw.js` `CACHE` hochzählen; neue Dateien in `FILES` eintragen.
 - Geheime Abzeichen: Bedingungen nie in der App verraten.
 
